@@ -1,0 +1,15 @@
+import Link from "next/link";
+import UnwrapForm from "@/components/wrapped/UnwrapForm";
+
+export default function WrappedNotFound() {
+  return (
+    <main className="flex min-h-[100dvh] items-center justify-center bg-bg px-4 font-pixel uppercase text-warm">
+      <div className="w-full max-w-md space-y-6 text-center">
+        <p className="text-3xl text-cream">No such dev</p>
+        <p className="text-sm text-muted normal-case">That GitHub username doesn&apos;t exist, or it&apos;s an organization. Try another.</p>
+        <UnwrapForm />
+        <Link href="/wrapped" className="inline-block text-xs text-muted hover:text-cream">&larr; Wrapped</Link>
+      </div>
+    </main>
+  );
+}
