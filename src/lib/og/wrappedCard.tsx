@@ -10,7 +10,9 @@ import {
   WRAPPED_ACCENTS,
   WRAPPED_FORMATS,
   SITE,
+  VS_ROWS,
   compact,
+  vsResult,
   type WrappedData,
   type WrappedStyle,
   type WrappedAccent,
@@ -410,6 +412,54 @@ function MiniTowerLarge({ contributions, color }: { contributions: number; color
   return (
     <div style={{ display: "flex", transform: "scale(2.6)", transformOrigin: "bottom center", marginBottom: 10 }}>
       <MiniTower contributions={contributions} color={color} />
+    </div>
+  );
+}
+
+// 1200x630 head-to-head card: both faces, the winner line, four bars.
+export function wrappedVsCard(a: WrappedData, b: WrappedData) {
+  const { wins, winner, headline } = vsResult(a, b);
+  const lime = WRAPPED_ACCENTS.lime.main;
+  const face = (d: WrappedData, i: 0 | 1) => (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, width: 230 }}>
+      <div style={{ display: "flex", border: `4px solid ${winner === i ? lime : OG.border}` }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={d.avatarUrl} width={110} height={110} />
+      </div>
+      <div style={{ display: "flex", fontSize: 22, color: winner === i ? lime : OG.cream }}>{`@${d.login}`.slice(0, 18)}</div>
+    </div>
+  );
+  return (
+    <div style={{ width: 1200, height: 630, display: "flex", flexDirection: "column", backgroundColor: OG.bg, fontFamily: "Silkscreen", padding: "48px 72px", gap: 26 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        {face(a, 0)}
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
+          <div style={{ display: "flex", fontSize: 20, color: OG.muted }}>{`HEAD TO HEAD · ${a.year}`}</div>
+          <div style={{ display: "flex", fontSize: Math.min(52, Math.floor(620 / (headline.length * 0.68))), color: OG.cream }}>{headline.toUpperCase()}</div>
+          <div style={{ display: "flex", backgroundColor: lime, color: OG.bg, fontSize: 24, padding: "6px 14px" }}>{`${Math.max(...wins)}-${Math.min(...wins)}`}</div>
+        </div>
+        {face(b, 1)}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        {VS_ROWS.map((r) => {
+          const x = r.get(a);
+          const y = r.get(b);
+          const share = x + y === 0 ? 0.5 : x / (x + y);
+          return (
+            <div key={r.key} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
+                <div style={{ display: "flex", fontSize: 34, color: x >= y ? OG.cream : OG.dim }}>{r.fmt(x)}</div>
+                <div style={{ display: "flex", fontSize: 18, color: OG.muted }}>{r.label.toUpperCase()}</div>
+                <div style={{ display: "flex", fontSize: 34, color: y >= x ? OG.cream : OG.dim }}>{r.fmt(y)}</div>
+              </div>
+              <div style={{ display: "flex", height: 14, gap: 4 }}>
+                <div style={{ display: "flex", width: `${Math.round(share * 100)}%`, height: 14, backgroundColor: x > y ? lime : OG.borderLight }} />
+                <div style={{ display: "flex", flex: 1, height: 14, backgroundColor: y > x ? lime : OG.borderLight }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -99,3 +99,34 @@ export function normalizeLogin(raw: string): string | null {
 export function shareText(data: WrappedData): string {
   return `My ${data.year} in code: ${data.contributions.toLocaleString("en-US")} contributions, a ${data.longestStreak}-day streak. ${data.title.name} class. What's yours?`;
 }
+
+// ─── Head to head ─────────────────────────────────────────────
+
+export const VS_ROWS = [
+  { key: "contributions", label: "Contributions", get: (d: WrappedData) => d.contributions, fmt: (n: number) => n.toLocaleString("en-US") },
+  { key: "streak", label: "Longest streak", get: (d: WrappedData) => d.longestStreak, fmt: (n: number) => `${n}d` },
+  { key: "active", label: "Active days", get: (d: WrappedData) => d.activeDays, fmt: (n: number) => String(n) },
+  { key: "stars", label: "Stars", get: (d: WrappedData) => d.stars, fmt: (n: number) => compact(n) },
+] as const;
+
+export interface VsResult {
+  wins: [number, number];
+  /** 0 or 1, null on a tie. */
+  winner: 0 | 1 | null;
+  headline: string;
+}
+
+export function vsResult(a: WrappedData, b: WrappedData): VsResult {
+  const wins: [number, number] = [0, 0];
+  for (const r of VS_ROWS) {
+    const x = r.get(a);
+    const y = r.get(b);
+    if (x > y) wins[0]++;
+    else if (y > x) wins[1]++;
+  }
+  // Tie on rows: contributions decide.
+  let winner: 0 | 1 | null = wins[0] > wins[1] ? 0 : wins[1] > wins[0] ? 1 : null;
+  if (winner === null && a.contributions !== b.contributions) winner = a.contributions > b.contributions ? 0 : 1;
+  const name = winner === null ? null : winner === 0 ? a.login : b.login;
+  return { wins, winner, headline: name ? `@${name} takes it` : "Dead even" };
+}
