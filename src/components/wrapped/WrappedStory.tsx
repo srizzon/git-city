@@ -444,7 +444,7 @@ export default function WrappedStory({ data }: { data: WrappedData }) {
   const [i, setI] = useState(0);
   const [built, setBuilt] = useState<boolean | null>(null);
   const [paused, setPaused] = useState(false);
-  const started = useRef(Date.now());
+  const started = useRef(0);
   const [progress, setProgress] = useState(0);
 
   const slides = [
@@ -477,6 +477,7 @@ export default function WrappedStory({ data }: { data: WrappedData }) {
 
   useEffect(() => {
     if (i >= last || paused) return;
+    if (!started.current) started.current = Date.now();
     const id = window.setInterval(() => {
       const p = (Date.now() - started.current) / SLIDE_MS;
       if (p >= 1) go(i + 1);
@@ -494,6 +495,19 @@ export default function WrappedStory({ data }: { data: WrappedData }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [i, go]);
+
+  // Holding pauses the slide; the time held is added back on release.
+  const heldAt = useRef(0);
+  function hold() {
+    heldAt.current = Date.now();
+    setPaused(true);
+  }
+  function release() {
+    if (!heldAt.current) return;
+    started.current += Date.now() - heldAt.current;
+    heldAt.current = 0;
+    setPaused(false);
+  }
 
   function tap(e: React.MouseEvent<HTMLDivElement>) {
     if (i >= last) return;
@@ -517,9 +531,9 @@ export default function WrappedStory({ data }: { data: WrappedData }) {
       <div
         className="relative flex h-[100dvh] w-full max-w-[460px] cursor-pointer select-none flex-col bg-bg-raised px-6 pt-4 pb-6 sm:h-[min(860px,calc(100dvh-48px))] sm:border-[3px] sm:border-border"
         onClick={tap}
-        onPointerDown={() => setPaused(true)}
-        onPointerUp={() => setPaused(false)}
-        onPointerLeave={() => setPaused(false)}
+        onPointerDown={hold}
+        onPointerUp={release}
+        onPointerLeave={release}
       >
         <div className="flex gap-1">
           {Array.from({ length: total }, (_, k) => (
