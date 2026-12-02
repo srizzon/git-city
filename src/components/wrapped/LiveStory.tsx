@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { WrappedCity, WrappedData } from "@/lib/wrapped-shared";
-import { H, PX, W, fontReady, loadAvatar } from "./px/core";
+import { H, PX, W, fontReady, loadAvatar, setLang, tr, type WLang } from "./px/core";
 import { makeView } from "./px/view";
 import type { Motion, StoryDef } from "./px/story";
 import { STORIES_A } from "./px/stories/index-a";
@@ -18,9 +18,13 @@ const PLAY: Record<string, number> = { opening: 5.5, total: 7, "best-month": 6.5
 export interface Example {
   data: WrappedData;
   city: WrappedCity;
+  /** Who they are, under the phone. */
+  name?: string;
+  bio?: string;
 }
 
-export default function LiveStory({ examples, width: maxWidth = 324 }: { examples: Example[]; width?: number }) {
+export default function LiveStory({ examples, lang, width: maxWidth = 324 }: { examples: Example[]; lang: WLang; width?: number }) {
+  setLang(lang);
   // Shrinks to the column on small screens.
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(maxWidth);
@@ -40,7 +44,7 @@ export default function LiveStory({ examples, width: maxWidth = 324 }: { example
   const canvas = useRef<HTMLCanvasElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const ex = examples[dev];
-  const v = useMemo(() => makeView(ex.data, ex.city), [ex]);
+  const v = useMemo(() => makeView(ex.data, ex.city), [ex, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   // The avatar of the dev on screen, or nothing while the next one loads.
   const img = loaded?.url === ex.data.avatarUrl ? loaded.img : null;
   const stories = useMemo<StoryDef[]>(
@@ -101,7 +105,7 @@ export default function LiveStory({ examples, width: maxWidth = 324 }: { example
 
   return (
     <div ref={box} className="mx-auto" style={{ width }}>
-      <Link href={`/wrapped/${ex.data.login}`} aria-label={`Watch @${ex.data.login}'s ${ex.data.year}`} className="block border-[3px] border-border bg-[#0d0d0f] transition-colors hover:border-cream">
+      <Link href={`/wrapped/${ex.data.login}`} aria-label={tr(`Watch @${ex.data.login}'s ${ex.data.year}`, `Ver o ${ex.data.year} de @${ex.data.login}`)} className="block border-[3px] border-border bg-[#0d0d0f] transition-colors hover:border-cream">
         <div className="relative overflow-hidden" style={{ width: width - 6, height: (H * (width - 6)) / W }}>
           <div className="absolute left-0 top-0" style={{ width: W, height: H, transform: `scale(${(width - 6) / W})`, transformOrigin: "0 0" }}>
             <canvas ref={canvas} className="absolute inset-0" style={{ width: W, height: H }} />
@@ -115,10 +119,13 @@ export default function LiveStory({ examples, width: maxWidth = 324 }: { example
           </div>
         </div>
       </Link>
-      <div className="mt-3 flex items-center justify-between text-xs">
-        <span className="text-cream normal-case">@{ex.data.login}</span>
-        <Link href={`/wrapped/${ex.data.login}`} className="text-muted hover:text-cream">
-          Watch it all &rarr;
+      <div className="mt-3 flex items-start justify-between gap-3 text-xs">
+        <div className="min-w-0">
+          <p className="truncate text-cream normal-case">{ex.name ?? `@${ex.data.login}`}</p>
+          {ex.bio && <p className="mt-1 truncate text-muted normal-case">{ex.bio}</p>}
+        </div>
+        <Link href={`/wrapped/${ex.data.login}`} className="shrink-0 text-muted hover:text-cream">
+          {tr("Watch it all", "Ver tudo")} &rarr;
         </Link>
       </div>
     </div>
