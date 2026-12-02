@@ -3871,6 +3871,14 @@ function HomeContent({ serverIsAdmin, townOfWeek }: HomeContentProps) {
                 <span className="text-sm text-cream">Leaderboard</span>
                 <span className="text-xs" style={{ color: theme.accent }}>&#8594;</span>
               </Link>
+              <Link
+                href="/wrapped"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-between px-5 py-3.5 active:bg-white/5"
+              >
+                <span className="text-sm text-cream">Wrapped 2026</span>
+                <span className="text-xs" style={{ color: theme.accent }}>&#8594;</span>
+              </Link>
               {/* Towns are URL-only until launch. */}
               {SHOW_TOWNS && (
                 <Link
@@ -4332,6 +4340,13 @@ function HomeContent({ serverIsAdmin, townOfWeek }: HomeContentProps) {
                   style={{ color: theme.accent }}
                 >
                   &#9819; Leaderboard
+                </Link>
+                <Link
+                  href="/wrapped"
+                  className="btn-press border-[3px] border-border bg-bg/80 px-4 py-1.5 text-[10px] backdrop-blur-sm transition-colors hover:border-border-light"
+                  style={{ color: theme.accent }}
+                >
+                  Wrapped
                 </Link>
                 {SHOW_TOWNS && (
                   <Link
