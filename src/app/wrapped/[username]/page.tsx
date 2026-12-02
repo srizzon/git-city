@@ -1,0 +1,39 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { getWrapped, normalizeLogin, WrappedError, compact } from "@/lib/wrapped";
+import WrappedStory from "@/components/wrapped/WrappedStory";
+
+type Props = { params: Promise<{ username: string }> };
+
+async function load(username: string) {
+  try {
+    return await getWrapped(username);
+  } catch (err) {
+    if (err instanceof WrappedError && err.code === "not_found") return null;
+    throw err;
+  }
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const login = normalizeLogin((await params).username);
+  const data = login ? await load(login).catch(() => null) : null;
+  if (!data) return { title: "Git City Wrapped" };
+  const title = `@${data.login}'s ${data.year} in code · Git City Wrapped`;
+  const description = `${compact(data.contributions)} contributions, ${data.longestStreak}-day streak, ${compact(data.stars)} stars. Unwrap yours.`;
+  const image = `/api/wrapped/${data.login}/card?style=og`;
+  return {
+    title,
+    description,
+    alternates: { canonical: `/wrapped/${data.login}` },
+    openGraph: { title, description, images: [{ url: image, width: 1200, height: 630 }] },
+    twitter: { card: "summary_large_image", title, description, images: [image], site: "@samuelrizzondev" },
+  };
+}
+
+export default async function WrappedPage({ params }: Props) {
+  const login = normalizeLogin((await params).username);
+  if (!login) notFound();
+  const data = await load(login);
+  if (!data) notFound();
+  return <WrappedStory data={data} />;
+}
