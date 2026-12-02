@@ -114,6 +114,59 @@ export function shareText(data: WrappedData): string {
   return `My ${data.year} in code: ${data.contributions.toLocaleString("en-US")} contributions, a ${data.longestStreak}-day streak. ${data.title.name} class. What's yours?`;
 }
 
+// ─── The story extras (fetched apart from WrappedData, every field may be missing) ───
+
+/** A commit as the story shows it. `at` keeps the author's own UTC offset (their local time). */
+export interface StoryCommit {
+  message: string; // first line
+  repo: string;
+  at: string;
+}
+
+export interface WrappedStory {
+  /** Year the GitHub account was made. */
+  joinedYear: number;
+  /** Contributions the year before, null when GitHub didn't say. */
+  lastYearTotal: number | null;
+  /** Contributions to private repos this year (only counts, never names). */
+  privateCount: number;
+  firstCommit: StoryCommit | null;
+  lastCommit: StoryCommit | null;
+  /** Public repos the dev created this year, oldest first. alive = pushed in the last 60 days. */
+  born: { name: string; createdAt: string; stars: number; alive: boolean }[];
+  /** Commits per local hour (0-23) over the sampled commits. */
+  hours: number[];
+  /** How many commits the sample holds (hours, words, AI and the biggest commit read from it). */
+  sampled: number;
+  biggest: { message: string; repo: string; additions: number } | null;
+  /** Commits in the sample signed by an AI (Co-Authored-By trailers, "Generated with"). */
+  ai: { claude: number; codex: number; copilot: number; cursor: number; other: number };
+  /** An agent instructions file in one of the dev's top repos (CLAUDE.md, AGENTS.md, .cursorrules). */
+  agentFile: string | null;
+  /** The most used word in commit titles, if it's a telling one (fix, wip, update...). */
+  topWord: { word: string; n: number } | null;
+  /** The first PR someone else merged into a repo the dev doesn't own. */
+  stranger: { repo: string; stars: number; by: string; byAvatar: string; title: string; at: string } | null;
+  /** A repo born this year that took off: first star, when it passed 1,000. */
+  hit: { repo: string; createdAt: string; stars: number; forks: number; firstStar: { login: string; at: string } | null; k1At: string | null } | null;
+}
+
+/** What the dev did inside Git City this year. Null when they never logged in. */
+export interface WrappedGame {
+  /** Other buildings they visited. */
+  visited: number;
+  raids: number;
+  raidWins: number;
+  /** Times their building was raided. */
+  raided: number;
+  /** Town floors they broke. */
+  floors: number;
+  /** Town buildings they brought down. */
+  demolished: number;
+  /** The last dev who brought theirs down. */
+  fellTo: { login: string; avatarUrl: string; at: string } | null;
+}
+
 // ─── Head to head ─────────────────────────────────────────────
 
 export const VS_ROWS = [
