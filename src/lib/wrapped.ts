@@ -2,74 +2,12 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { FETCH_TIMEOUT_MS } from "@/lib/github-api";
+import { WRAPPED_YEAR, powerTitle, normalizeLogin, type WrappedData } from "@/lib/wrapped-shared";
+
+export * from "@/lib/wrapped-shared";
 
 // Git City Wrapped: one dev's year on GitHub, from one GraphQL call.
 // Git stats lead; the building/city part stays secondary.
-
-export const WRAPPED_YEAR = 2026;
-
-export interface WrappedLanguage {
-  name: string;
-  pct: number; // 0-100, share of commit contributions
-}
-
-export interface WrappedData {
-  login: string;
-  name: string | null;
-  firstName: string;
-  avatarUrl: string;
-  year: number;
-  contributions: number; // calendar total for the year
-  commits: number;
-  prs: number;
-  reviews: number;
-  issues: number;
-  activeDays: number;
-  longestStreak: number;
-  streakStart: string | null; // ISO date
-  streakEnd: string | null;
-  months: number[]; // 12 totals
-  bestMonth: number; // 0-11
-  weekdays: number[]; // 7 totals, 0 = Sunday
-  bestWeekday: number; // 0-6
-  bestDay: { date: string; count: number } | null;
-  stars: number; // all-time, own non-fork repos
-  topRepo: { name: string; stars: number } | null;
-  languages: WrappedLanguage[]; // top 5
-  // Last 53 weeks of the year as levels 0-4, for the pixel grid.
-  grid: number[];
-  topPercent: number | null; // e.g. 2 = Top 2% of Git City devs this year
-  title: PowerTitle;
-}
-
-// Building-height titles: the meme badge ("GOD MODE" on git-wrapped).
-export interface PowerTitle {
-  name: string;
-  floors: string; // short flavour under it
-}
-
-const TITLES: { min: number; name: string; floors: string }[] = [
-  // Thresholds from prod's 2026 spread: p50 160, p90 ~2.1k, p99 ~10.5k.
-  { min: 10000, name: "Space Elevator", floors: "taller than the sky" },
-  { min: 5000, name: "Megatower", floors: "the skyline is yours" },
-  { min: 2000, name: "Skyscraper", floors: "seen from every street" },
-  { min: 800, name: "High-Rise", floors: "floors on floors" },
-  { min: 300, name: "Tower", floors: "rising steady" },
-  { min: 100, name: "Townhouse", floors: "a solid foundation" },
-  { min: 1, name: "Shack", floors: "every city starts here" },
-  { min: 0, name: "Empty Lot", floors: "room to build" },
-];
-
-export function powerTitle(contributions: number): PowerTitle {
-  const t = TITLES.find((x) => contributions >= x.min) ?? TITLES[TITLES.length - 1];
-  return { name: t.name, floors: t.floors };
-}
-
-export const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
-export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export class WrappedError extends Error {
   constructor(public code: "not_found" | "organization" | "rate_limit" | "failed", message: string) {
@@ -251,19 +189,9 @@ const cachedWrapped = unstable_cache(
   { revalidate: 60 * 60 * 6 },
 );
 
-export function normalizeLogin(raw: string): string | null {
-  const s = decodeURIComponent(raw).trim().replace(/^@/, "").toLowerCase();
-  return /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(s) ? s : null;
-}
-
 export async function getWrapped(rawLogin: string): Promise<WrappedData> {
   const login = normalizeLogin(rawLogin);
   if (!login) throw new WrappedError("not_found", "Not a GitHub username");
   return cachedWrapped(login);
 }
 
-export function compact(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1).replace(/\.0$/, "")}M`;
-  if (n >= 10_000) return `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1).replace(/\.0$/, "")}K`;
-  return n.toLocaleString("en-US");
-}

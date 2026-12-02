@@ -3,27 +3,22 @@
 
 import type { ReactNode } from "react";
 import { OG } from "@/lib/og/devHero";
-import { MONTHS, WEEKDAYS, WRAPPED_YEAR, compact, type WrappedData } from "@/lib/wrapped";
+import {
+  MONTHS,
+  WEEKDAYS,
+  WRAPPED_YEAR,
+  WRAPPED_ACCENTS,
+  WRAPPED_FORMATS,
+  SITE,
+  compact,
+  type WrappedData,
+  type WrappedStyle,
+  type WrappedAccent,
+  type WrappedFormat,
+} from "@/lib/wrapped-shared";
 
-export const WRAPPED_STYLES = ["bento", "poster", "headline"] as const;
-export type WrappedStyle = (typeof WRAPPED_STYLES)[number];
-
-export const WRAPPED_ACCENTS = {
-  lime: { main: "#c8e64a", ink: "#0d0d0f", name: "Lime" },
-  cream: { main: "#e8dcc8", ink: "#0d0d0f", name: "Cream" },
-  sky: { main: "#5ec8f0", ink: "#0d0d0f", name: "Sky" },
-  pink: { main: "#f27ab8", ink: "#0d0d0f", name: "Pink" },
-  orange: { main: "#f59a3c", ink: "#0d0d0f", name: "Orange" },
-} as const;
-export type WrappedAccent = keyof typeof WRAPPED_ACCENTS;
-
-export const WRAPPED_FORMATS = {
-  card: { w: 1080, h: 1440 }, // 3:4, feed posts (X, IG, LinkedIn)
-  story: { w: 1080, h: 1920 }, // 9:16, IG/WhatsApp stories
-} as const;
-export type WrappedFormat = keyof typeof WRAPPED_FORMATS;
-
-export const SITE = "thegitcity.com/wrapped";
+export { WRAPPED_STYLES, WRAPPED_ACCENTS, WRAPPED_FORMATS, SITE } from "@/lib/wrapped-shared";
+export type { WrappedStyle, WrappedAccent, WrappedFormat } from "@/lib/wrapped-shared";
 
 type Accent = (typeof WRAPPED_ACCENTS)[WrappedAccent];
 
