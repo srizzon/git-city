@@ -119,8 +119,14 @@ export default function FamousDevs({ entries, lang }: { entries: FamousEntry[]; 
                     <img src={src} alt={tr(`${d.e.famous.name}'s 2026 card`, `Card de 2026 de ${d.e.famous.name}`)} className="absolute inset-0 h-full w-full" />
                   )}
                 </div>
-                <p className="mt-3 truncate text-sm text-cream normal-case">{d.e.famous.name}</p>
-                <p className="mt-1 text-xs leading-relaxed text-muted normal-case">{d.bio}</p>
+                <div className="mt-3 flex items-start gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={d.e.data.avatarUrl} alt="" width={40} height={40} className="h-10 w-10 shrink-0 border-[3px] border-border" />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm text-cream normal-case">{d.e.famous.name}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-muted normal-case">{d.bio}</p>
+                  </div>
+                </div>
               </button>
             </li>
           );
@@ -180,11 +186,15 @@ function DevSheet({ dev, accent, map, lang, onClose }: { dev: Dev; accent: numbe
     <div className="fixed inset-0 z-50 overflow-y-auto bg-[#0d0d0f]" onClick={onClose}>
       <div className="mx-auto flex min-h-full max-w-md flex-col justify-center px-5 py-8" onClick={(ev) => ev.stopPropagation()}>
         <div className="mb-5 flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-lg text-cream normal-case">{e.famous.name}</p>
-            <p className="mt-1 text-xs leading-relaxed text-muted normal-case">
-              @{e.data.login} · {dev.bio}
-            </p>
+          <div className="flex min-w-0 items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={e.data.avatarUrl} alt="" width={48} height={48} className="h-12 w-12 shrink-0 border-[3px] border-border" />
+            <div className="min-w-0">
+              <p className="text-lg text-cream normal-case">{e.famous.name}</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted normal-case">
+                @{e.data.login} · {dev.bio}
+              </p>
+            </div>
           </div>
           <button onClick={onClose} aria-label={tr("Close", "Fechar")} className="h-9 w-9 shrink-0 border-[3px] border-border text-sm text-muted hover:border-cream hover:text-cream">
             ✕

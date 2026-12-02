@@ -34,12 +34,12 @@ export const FAMOUS: Famous[] = [
   { login: "ggerganov", group: "ai", name: "Georgi Gerganov", bio: { en: "Made llama.cpp: LLMs on your laptop", pt: "Criou o llama.cpp: LLMs no seu notebook" }, cards: ["duel", "receipt"] },
   { login: "tannerlinsley", group: "web", name: "Tanner Linsley", bio: { en: "Made TanStack", pt: "Criou o TanStack" }, cards: ["summary"] },
   { login: "Rich-Harris", group: "web", name: "Rich Harris", bio: { en: "Created Svelte", pt: "Criou o Svelte" }, cards: ["tiles"] },
-  { login: "geohot", group: "ai", name: "George Hotz", bio: { en: "First iPhone jailbreak, now tinygrad", pt: "Primeiro jailbreak do iPhone, hoje tinygrad" }, cards: ["receipt"] },
+  { login: "geohot", group: "ai", name: "George Hotz", bio: { en: "First iPhone jailbreak, now tinygrad", pt: "Primeiro jailbreak do iPhone, hoje tinygrad" }, cards: ["tiles"] },
   { login: "mrdoob", group: "web", name: "Mr.doob", bio: { en: "Created three.js", pt: "Criou o three.js" }, cards: ["calendar"] },
   { login: "wesbos", group: "creators", name: "Wes Bos", bio: { en: "Teaches JavaScript, co-hosts Syntax", pt: "Ensina JavaScript, apresenta o Syntax" }, cards: ["duel", "tiles"] },
   { login: "antirez", group: "tools", name: "antirez", bio: { en: "Created Redis", pt: "Criou o Redis" }, cards: ["summary"] },
-  { login: "karpathy", group: "ai", name: "Andrej Karpathy", bio: { en: "Co-founded OpenAI, led AI at Tesla", pt: "Cofundou a OpenAI, liderou a IA da Tesla" }, cards: ["receipt"] },
-  { login: "bcherny", group: "ai", name: "Boris Cherny", bio: { en: "Created Claude Code", pt: "Criou o Claude Code" }, cards: ["tiles"] },
+  { login: "karpathy", group: "ai", name: "Andrej Karpathy", bio: { en: "Co-founded OpenAI, led AI at Tesla", pt: "Cofundou a OpenAI, liderou a IA da Tesla" }, cards: ["summary"] },
+  { login: "bcherny", group: "ai", name: "Boris Cherny", bio: { en: "Created Claude Code", pt: "Criou o Claude Code" }, cards: ["calendar"] },
 ];
 
 export interface FamousEntry {
