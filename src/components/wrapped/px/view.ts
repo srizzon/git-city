@@ -1,4 +1,5 @@
-import type { WrappedCity, WrappedData } from "@/lib/wrapped-shared";
+import type { StoryCommit, WrappedCity, WrappedData, WrappedGame, WrappedStory } from "@/lib/wrapped-shared";
+import { devTypeOf, type DevType } from "@/lib/wrapped-devtype";
 import { LANG, MONTH_NAMES, MONTH_SHORT, WD_ONE, WD_PLURAL, WD_SHORT, tr } from "./core";
 
 // Everything the stories and cards read, derived once from the dev's data.
@@ -35,6 +36,8 @@ export interface View {
   bestDay: { doy: number; label: string; count: number } | null;
   resident: { no: number; since: string } | null;
   lot: { x: number; z: number; downtown: boolean } | null;
+  /** The story extras, null until they load (or when GitHub had none). */
+  x: Extras | null;
   /** One summary per card slot. */
   sum: {
     bestMonth: string;
@@ -47,13 +50,85 @@ export interface View {
   };
 }
 
+/** A commit with its date and local time ready to print. */
+export interface CommitView {
+  message: string;
+  repo: string;
+  date: string; // "Jan 9" / "9 jan"
+  time: string; // "16:35"
+}
+
+export interface Extras {
+  first: CommitView | null;
+  last: CommitView | null;
+  /** Which year on GitHub this is (1 = joined this year). */
+  ghYear: number;
+  lastYear: number | null;
+  born: { name: string; month: number; alive: boolean }[];
+  /** Commits per local hour, null when the hours are unknown. */
+  hours: number[] | null;
+  priv: number;
+  ai: { claude: number; others: number; file: string | null };
+  biggest: { message: string; repo: string; additions: number } | null;
+  stranger: WrappedStory["stranger"];
+  hit: (Omit<NonNullable<WrappedStory["hit"]>, "createdAt" | "k1At" | "firstStar"> & { born: string; firstStar: { login: string; date: string } | null; k1: string | null }) | null;
+  game: WrappedGame | null;
+  type: DevType;
+}
+
+function commitView(c: StoryCommit | null): CommitView | null {
+  if (!c) return null;
+  // The time as the author's clock showed it: read straight from the ISO string.
+  const m = +c.at.slice(5, 7) - 1, day = +c.at.slice(8, 10);
+  return {
+    message: c.message,
+    repo: c.repo,
+    date: LANG.cur === "pt" ? `${day} ${MONTH_SHORT[m]}` : `${MONTH_SHORT[m]} ${day}`,
+    time: c.at.slice(11, 16),
+  };
+}
+
+const dateLabel = (iso: string) => {
+  const m = +iso.slice(5, 7) - 1, day = +iso.slice(8, 10);
+  return LANG.cur === "pt" ? `${day} ${MONTH_SHORT[m]}` : `${MONTH_SHORT[m]} ${day}`;
+};
+
+export function makeExtras(d: WrappedData, s: WrappedStory | null, g: WrappedGame | null): Extras | null {
+  if (!s && !g) return null;
+  const type = devTypeOf(d, s, g);
+  return {
+    first: commitView(s?.firstCommit ?? null),
+    last: commitView(s?.lastCommit ?? null),
+    ghYear: s ? d.year - s.joinedYear + 1 : 0,
+    lastYear: s?.lastYearTotal ?? null,
+    born: (s?.born ?? []).map((r) => ({ name: r.name, month: +r.createdAt.slice(5, 7) - 1, alive: r.alive })),
+    hours: s && s.hours.length === 24 && s.hours.some((h) => h > 0) ? s.hours : null,
+    priv: s?.privateCount ?? 0,
+    ai: { claude: s?.ai.claude ?? 0, others: s ? s.ai.codex + s.ai.copilot + s.ai.cursor + s.ai.other : 0, file: s?.agentFile ?? null },
+    biggest: s?.biggest ?? null,
+    stranger: s?.stranger ?? null,
+    hit: s?.hit
+      ? {
+          repo: s.hit.repo,
+          stars: s.hit.stars,
+          forks: s.hit.forks,
+          born: dateLabel(s.hit.createdAt),
+          firstStar: s.hit.firstStar ? { login: s.hit.firstStar.login, date: dateLabel(s.hit.firstStar.at) } : null,
+          k1: s.hit.k1At ? dateLabel(s.hit.k1At) : null,
+        }
+      : null,
+    game: g,
+    type: { ...type },
+  };
+}
+
 const doyOf = (iso: string, year: number) => Math.round((Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) - Date.UTC(year, 0, 1)) / 864e5);
 export const dayLabel = (year: number, doy: number) => {
   const d = new Date(Date.UTC(year, 0, 1 + doy));
   return LANG.cur === "pt" ? `${d.getUTCDate()} ${MONTH_SHORT[d.getUTCMonth()]}` : `${MONTH_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}`;
 };
 
-export function makeView(d: WrappedData, city: WrappedCity): View {
+export function makeView(d: WrappedData, city: WrappedCity, s: WrappedStory | null = null, g: WrappedGame | null = null): View {
   const months = d.months;
   const order = months.map((m, i) => [m, i]).sort((a, b) => b[0] - a[0]);
   const jan1Sun = new Date(Date.UTC(d.year, 0, 1)).getUTCDay();
@@ -110,6 +185,7 @@ export function makeView(d: WrappedData, city: WrappedCity): View {
       since: new Intl.DateTimeFormat(LANG.cur === "pt" ? "pt-BR" : "en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(city.resident.since)),
     },
     lot: city.lot,
+    x: makeExtras(d, s, g),
     sum: {
       bestMonth: d.contributions ? MONTH_NAMES[order[0][1]] : "—",
       topRepo: repos[0]?.name ?? "—",

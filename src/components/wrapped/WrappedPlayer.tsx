@@ -2,13 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import type { WrappedCity, WrappedData } from "@/lib/wrapped-shared";
+import type { WrappedCity, WrappedData, WrappedGame, WrappedStory } from "@/lib/wrapped-shared";
 import { H, PX, W, fontReady, loadAvatar, setLang, tr, type WLang } from "./px/core";
 import { makeView } from "./px/view";
 import { cardsFor, renderCard, ACCENTS } from "./px/cards";
 import type { Motion, StoryDef } from "./px/story";
-import { STORIES_A } from "./px/stories/index-a";
-import { STORIES_B } from "./px/stories/index-b";
+import { ALL_STORIES } from "./px/stories/index-c";
 import CardPicker, { download } from "./CardPicker";
 import "./px/wpx.css";
 
@@ -22,12 +21,41 @@ export default function WrappedPlayer({ data, city: initialCity, lang }: { data:
   setLang(lang);
   const [city, setCity] = useState(initialCity);
   // Stories read the data as it was on load (a late lot must not restart them); the picker gets the latest.
-  const v = useMemo(() => makeView(data, initialCity), [data, initialCity, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The story extras (commits, people, the city) load after the page; the stories they add appear when they land.
+  const [extra, setExtra] = useState<{ story: WrappedStory | null; game: WrappedGame | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/wrapped/${data.login}/story`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => live && j && setExtra(j))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [data.login]);
+  const v = useMemo(() => makeView(data, initialCity, extra?.story ?? null, extra?.game ?? null), [data, initialCity, extra, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const vShare = useMemo(() => makeView(data, city), [data, city, lang]); // eslint-disable-line react-hooks/exhaustive-deps
-  const stories = useMemo<StoryDef[]>(() => [...STORIES_A, ...STORIES_B].filter((s) => !s.when || s.when(v)), [v]);
+  const stories = useMemo<StoryDef[]>(() => ALL_STORIES.filter((s) => !s.when || s.when(v)), [v]);
   // The share step (card picker) comes after the last story.
   const SHARE = stories.length;
   const [i, setI] = useState(0);
+  // Review links: ?s=<story id> opens that story once it exists (read on the client only).
+  const want = useRef<string | null | undefined>(undefined);
+  // When the extras add stories, stay on the story being watched.
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    if (want.current === undefined) want.current = new URLSearchParams(window.location.search).get("s");
+    const target = want.current ?? shown.current;
+    if (!target) return;
+    const n = stories.findIndex((s) => s.id === target);
+    if (n >= 0) {
+      setI(n);
+      want.current = null;
+    }
+  }, [stories]);
+  useEffect(() => {
+    shown.current = stories[i]?.id ?? null;
+  }, [i, stories]);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [k, setK] = useState(1);
   const canvas = useRef<HTMLCanvasElement>(null);
