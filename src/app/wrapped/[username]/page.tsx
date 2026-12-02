@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getWrapped, normalizeLogin, WrappedError, compact } from "@/lib/wrapped";
-import WrappedStory from "@/components/wrapped/WrappedStory";
+import WrappedPlayer from "@/components/wrapped/WrappedPlayer";
+import { getWrappedCity } from "@/lib/wrapped-building";
 
 type Props = { params: Promise<{ username: string }> };
 
@@ -35,5 +36,6 @@ export default async function WrappedPage({ params }: Props) {
   if (!login) notFound();
   const data = await load(login);
   if (!data) notFound();
-  return <WrappedStory data={data} />;
+  const city = await getWrappedCity(data.login).catch(() => ({ resident: null, lot: null }));
+  return <WrappedPlayer data={data} city={city} />;
 }

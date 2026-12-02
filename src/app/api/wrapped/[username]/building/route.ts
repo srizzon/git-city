@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { after } from "next/server";
 import { getWrapped, normalizeLogin } from "@/lib/wrapped";
-import { ensureWrappedBuilding, recordWrappedOpen } from "@/lib/wrapped-building";
+import { ensureWrappedBuilding, getWrappedCity, recordWrappedOpen } from "@/lib/wrapped-building";
 
 export const maxDuration = 60;
 
@@ -20,5 +20,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     const data = await getWrapped(login).catch(() => null);
     if (data) await recordWrappedOpen(data.login.toLowerCase(), data.year, data.avatarUrl);
   });
-  return NextResponse.json({ ok });
+  // The page shows the lot (Address card) even when the building was just created.
+  const city = ok ? await getWrappedCity(login).catch(() => null) : null;
+  return NextResponse.json({ ok, city });
 }

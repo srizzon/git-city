@@ -1,0 +1,202 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ACCENTS, FORMATS, cardsFor, renderCard, type FormatId } from "./px/cards";
+import { loadBayMap, type BayMap } from "./px/bay-map";
+import type { View } from "./px/view";
+import { shareTargets, CopyButton } from "./ShareSheet";
+
+// Share: pick a card, a colour and where it goes (Stories 9:16 or Feed/X/LinkedIn 4:5),
+// then share the image (phones) or save it and post it (desktop). Laid out in story units.
+
+const CW = 222;
+const CH = (CW * 16) / 9;
+const CY = 74;
+const EXPORT_SCALE = 3; // 1080x1920 stories, 1200x1500 posts
+
+export const WRAPPED_HOME = "https://thegitcity.com/wrapped";
+
+export function shareLine(v: View) {
+  return `My ${v.year} in code: ${v.total.toLocaleString("en-US")} contributions. Make your Git City Wrapped:`;
+}
+
+function toBlob(c: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/png"));
+}
+
+export function download(blob: Blob, name: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+export default function CardPicker({ v, img, onClose }: { v: View; img: HTMLImageElement; onClose: () => void }) {
+  const [map, setMap] = useState<BayMap | null>(null);
+  const [ci, setCi] = useState(0);
+  const [ai, setAi] = useState(0);
+  const [fi, setFi] = useState<FormatId>("story");
+  const [sheet, setSheet] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const drag = useRef<{ x: number } | null>(null);
+
+  useEffect(() => {
+    if (!v.lot) return;
+    loadBayMap().then(setMap).catch(() => setMap(null));
+  }, [v.lot]);
+
+  const cards = useMemo(() => cardsFor(v, !!map), [v, map]);
+  const at = Math.min(ci, cards.length - 1);
+  const acc = ACCENTS[ai][1];
+  const F = FORMATS.find((f) => f.id === fi)!;
+  const cw = Math.min(CW * 1.25, (CH * F.w) / F.h);
+  const ch = (cw * F.h) / F.w;
+  const step = cw + 16;
+
+  // Thumbnails at screen density, redrawn when the colour, format or map changes.
+  const thumbs = useMemo(() => cards.map((c) => renderCard(c, { v, img, acc, map }, fi, 2).toDataURL()), [cards, v, img, acc, map, fi]);
+
+  const full = () => toBlob(renderCard(cards[at], { v, img, acc, map }, fi, EXPORT_SCALE));
+  const fileName = `git-city-wrapped-${v.login}-${cards[at].id}-${fi}.png`;
+
+  async function share() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const blob = await full();
+      const file = new File([blob], fileName, { type: "image/png" });
+      const data = { files: [file], text: `${shareLine(v)} ${WRAPPED_HOME}` };
+      if (navigator.canShare?.(data)) {
+        await navigator.share(data).catch(() => {});
+      } else {
+        download(blob, fileName);
+        setSheet(true);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function save() {
+    download(await full(), fileName);
+  }
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "ArrowRight") setCi((c) => Math.min(cards.length - 1, c + 1));
+      if (e.key === "ArrowLeft") setCi((c) => Math.max(0, c - 1));
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [cards.length, onClose]);
+
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+
+  return (
+    <div
+      className="absolute inset-0 z-20 bg-[#0d0d0f]"
+      onClick={stop}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        drag.current = { x: e.clientX };
+      }}
+      onPointerUp={(e) => {
+        e.stopPropagation();
+        if (!drag.current) return;
+        const dx = e.clientX - drag.current.x;
+        drag.current = null;
+        if (Math.abs(dx) > 30) setCi((c) => Math.max(0, Math.min(cards.length - 1, c + (dx < 0 ? 1 : -1))));
+      }}
+    >
+      <div className="absolute left-0 right-0 flex justify-center gap-2" style={{ top: 28 }}>
+        {FORMATS.map((f) => (
+          <button
+            key={f.id}
+            onClick={() => setFi(f.id)}
+            style={{ height: 30, padding: "0 12px", fontSize: 12, borderWidth: 2 }}
+            className={fi === f.id ? "!border-[#e8dcc8] !bg-[#e8dcc8] !text-[#0d0d0f]" : "!bg-transparent !text-[#8c8c9c]"}
+          >
+            {f.name}
+          </button>
+        ))}
+      </div>
+      <button onClick={onClose} aria-label="Close" className="absolute !border-0 !bg-transparent !p-0 text-[#8c8c9c]" style={{ top: 30, right: 10, fontSize: 18 }}>
+        &times;
+      </button>
+
+      {cards.map((c, i) => {
+        const off = i - at;
+        if (Math.abs(off) > 1) return null;
+        const k = 1 - Math.min(1, Math.abs(off)) * 0.12;
+        return (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={c.id}
+            src={thumbs[i]}
+            alt={c.name}
+            draggable={false}
+            onClick={() => setCi(i)}
+            className="absolute"
+            style={{
+              left: 180 - cw / 2,
+              top: CY + (CH - ch) / 2,
+              width: cw,
+              height: ch,
+              border: "2px solid #2a2a30",
+              transform: `translateX(${off * step}px) scale(${k})`,
+              opacity: 1 - Math.min(1, Math.abs(off)) * 0.55,
+              transition: "transform .3s ease-out, opacity .3s",
+              imageRendering: "auto",
+            }}
+          />
+        );
+      })}
+
+      <p className="absolute left-0 right-0 text-center text-[12px] text-[#e8dcc8]" style={{ top: CY + CH + 12, letterSpacing: 1 }}>
+        {cards[at]?.name}
+      </p>
+      <div className="absolute left-0 right-0 flex justify-center gap-1" style={{ top: CY + CH + 34 }}>
+        {cards.map((c, i) => (
+          <span key={c.id} style={{ width: i === at ? 10 : 6, height: 4, background: i === at ? "#e8dcc8" : "#2a2a30" }} />
+        ))}
+      </div>
+      <div className="absolute left-0 right-0 flex justify-center gap-[14px]" style={{ top: 526 }}>
+        {ACCENTS.map(([n, c], i) => (
+          <button
+            key={n}
+            aria-label={`${n} colour`}
+            onClick={() => setAi(i)}
+            style={{ width: 22, height: 22, padding: 0, background: c, borderColor: i === ai ? "#e8dcc8" : "transparent" }}
+          />
+        ))}
+      </div>
+      <div className="share on">
+        <button className="main" onClick={share} disabled={busy}>
+          {busy ? "..." : "Share"}
+        </button>
+        <button className="alt" onClick={save}>
+          Save
+        </button>
+      </div>
+
+      {sheet && (
+        <div className="absolute inset-0 z-30 flex items-end bg-[#0d0d0fcc]" onClick={() => setSheet(false)}>
+          <div className="w-full space-y-4 border-t-[3px] border-[#2a2a30] bg-[#0d0d0f] p-5" onClick={stop}>
+            <p className="text-[12px] normal-case leading-relaxed text-[#8c8c9c]">The image is saved. Post it with your link:</p>
+            <div className="grid grid-cols-3 gap-2">
+              {shareTargets(WRAPPED_HOME, shareLine(v)).map((s) => (
+                <a key={s.name} href={s.href} target="_blank" rel="noopener noreferrer" className="border-[3px] border-[#2a2a30] py-2 text-center text-[11px] text-[#e8dcc8] hover:border-[#e8dcc8]">
+                  {s.name}
+                </a>
+              ))}
+            </div>
+            <CopyButton value={WRAPPED_HOME} label="Copy link" className="w-full !border-[#c8e64a] !bg-[#c8e64a] py-3 text-[12px] !text-[#0d0d0f]" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

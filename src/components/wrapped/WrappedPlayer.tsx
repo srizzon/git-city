@@ -1,0 +1,198 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import type { WrappedCity, WrappedData } from "@/lib/wrapped-shared";
+import { H, PX, W, fontReady, loadAvatar } from "./px/core";
+import { makeView } from "./px/view";
+import { cardsFor, renderCard, ACCENTS } from "./px/cards";
+import type { Motion, StoryDef } from "./px/story";
+import { STORIES_A, summary } from "./px/stories/index-a";
+import { STORIES_B } from "./px/stories/index-b";
+import CardPicker, { download } from "./CardPicker";
+import "./px/wpx.css";
+
+// The Wrapped: full-screen pixel stories on a 360x640 stage, tap right for next, left for
+// back, hold to pause; the last one is the summary with Share (card picker) and Save.
+
+const HOLD_MS = 220;
+
+export default function WrappedPlayer({ data, city: initialCity }: { data: WrappedData; city: WrappedCity }) {
+  const [city, setCity] = useState(initialCity);
+  // Stories read the data as it was on load (a late lot must not restart them); the picker gets the latest.
+  const v = useMemo(() => makeView(data, initialCity), [data, initialCity]);
+  const vShare = useMemo(() => makeView(data, city), [data, city]);
+  const stories = useMemo<StoryDef[]>(() => [...STORIES_A, ...STORIES_B, summary].filter((s) => !s.when || s.when(v)), [v]);
+  const [i, setI] = useState(0);
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [picker, setPicker] = useState(false);
+  const [k, setK] = useState(1);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const clock = useRef({ t0: 0, pausedAt: 0 as number, held: 0 });
+  const press = useRef<{ at: number; x: number } | null>(null);
+
+  // Fit the 360x640 stage to the screen; draw at the screen's density.
+  useEffect(() => {
+    const fitStage = () => {
+      const s = Math.min(window.innerWidth / W, window.innerHeight / H, window.innerWidth >= 640 ? 1.35 : 4);
+      setK(s);
+    };
+    fitStage();
+    window.addEventListener("resize", fitStage);
+    return () => window.removeEventListener("resize", fitStage);
+  }, []);
+
+  useEffect(() => {
+    let live = true;
+    Promise.all([fontReady(), loadAvatar(data.avatarUrl)]).then(([, im]) => live && setImg(im));
+    return () => {
+      live = false;
+    };
+  }, [data.avatarUrl]);
+
+  // Opening a Wrapped puts the dev's building in the city.
+  useEffect(() => {
+    fetch(`/api/wrapped/${data.login}/building`, { method: "POST" })
+      .then((r) => r.json())
+      .then((j: { city?: WrappedCity | null }) => {
+        // Only fill what was missing, so the running story doesn't restart.
+        if (j.city?.lot && !initialCity.lot) setCity((c) => ({ ...c, lot: j.city!.lot }));
+      })
+      .catch(() => {});
+  }, [data.login, initialCity.lot]);
+
+  const now = useCallback(() => {
+    const c = clock.current;
+    const at = c.pausedAt || performance.now();
+    return (at - c.t0 - c.held) / 1000;
+  }, []);
+
+  const saveSummary = useCallback(() => {
+    if (!img) return;
+    const card = cardsFor(v, false).find((c) => c.id === "summary")!;
+    renderCard(card, { v, img, acc: ACCENTS[0][1], map: null }, "story", 3).toBlob((b) => b && download(b, `git-city-wrapped-${v.login}.png`));
+  }, [img, v]);
+
+  // Run the current story.
+  useEffect(() => {
+    if (!img || !canvas.current || !host.current) return;
+    const S = Math.max(2, Math.min(3, Math.round(k * (window.devicePixelRatio || 1))));
+    PX.S = S;
+    const cv = canvas.current;
+    cv.width = W * S;
+    cv.height = H * S;
+    const g = cv.getContext("2d")!;
+    host.current.innerHTML = "";
+    clock.current = { t0: performance.now(), pausedAt: 0, held: 0 };
+    let m: Motion | null = null;
+    try {
+      m = stories[i].make({ v, img, host: host.current, now, openShare: () => setPicker(true), saveSummary });
+    } catch (err) {
+      console.error("wrapped story failed", stories[i].id, err);
+    }
+    let raf = 0;
+    const frame = () => {
+      g.clearRect(0, 0, cv.width, cv.height);
+      if (m) m.draw(g, now());
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    const el = host.current;
+    return () => {
+      cancelAnimationFrame(raf);
+      m?.dispose?.();
+      el.innerHTML = "";
+    };
+  }, [i, img, k, stories, v, now, saveSummary]);
+
+  const go = useCallback((n: number) => {
+    setPicker(false);
+    setI(Math.max(0, Math.min(stories.length - 1, n)));
+  }, [stories.length]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (picker || (e.target as HTMLElement)?.tagName === "INPUT") return;
+      if (e.key === "ArrowRight" || e.key === " ") go(i + 1);
+      if (e.key === "ArrowLeft") go(i - 1);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [i, go, picker]);
+
+  // Hold pauses the story clock; a short tap moves (left third back, the rest forward).
+  function down(e: React.PointerEvent<HTMLDivElement>) {
+    press.current = { at: performance.now(), x: e.clientX };
+    clock.current.pausedAt = performance.now();
+  }
+  function up(e: React.PointerEvent<HTMLDivElement>) {
+    const p = press.current;
+    press.current = null;
+    const c = clock.current;
+    if (c.pausedAt) {
+      c.held += performance.now() - c.pausedAt;
+      c.pausedAt = 0;
+    }
+    if (!p || performance.now() - p.at > HOLD_MS) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const last = i === stories.length - 1;
+    if (e.clientX - rect.left < rect.width / 3) go(i - 1);
+    else if (!last) go(i + 1);
+  }
+  function cancel() {
+    const c = clock.current;
+    if (c.pausedAt) {
+      c.held += performance.now() - c.pausedAt;
+      c.pausedAt = 0;
+    }
+    press.current = null;
+  }
+
+  return (
+    <main className="flex min-h-[100dvh] items-center justify-center bg-[#0d0d0f] sm:bg-[#060607]">
+      <button
+        onClick={() => go(i - 1)}
+        aria-label="Previous"
+        disabled={i === 0}
+        className="mr-5 hidden h-11 w-11 items-center justify-center border-[3px] border-border font-pixel text-cream hover:border-cream disabled:opacity-0 sm:flex"
+      >
+        &larr;
+      </button>
+      <div style={{ width: W * k, height: H * k }} className="relative overflow-hidden">
+        <div
+          className="wpx absolute left-0 top-0 touch-manipulation select-none bg-[#0d0d0f]"
+          style={{ width: W, height: H, transform: `scale(${k})`, transformOrigin: "0 0", cursor: "pointer" }}
+          onPointerDown={down}
+          onPointerUp={up}
+          onPointerCancel={cancel}
+          onPointerLeave={cancel}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          <canvas ref={canvas} className="absolute inset-0" style={{ width: W, height: H }} />
+          <div ref={host} className="wpx absolute inset-0" />
+          <div className="pointer-events-none absolute flex gap-1" style={{ top: 12, left: 12, right: 12, zIndex: 3 }}>
+            {stories.map((s, n) => (
+              <i key={s.id} style={{ flex: 1, height: 3, background: n <= i ? "#e8dcc8" : "#2a2a30" }} />
+            ))}
+          </div>
+          {!img && <p className="absolute inset-x-0 text-center text-[12px] text-[#8c8c9c]" style={{ top: 300 }}>Unwrapping...</p>}
+          {picker && img && <CardPicker v={vShare} img={img} onClose={() => setPicker(false)} />}
+        </div>
+      </div>
+      <div className="ml-5 hidden flex-col items-center gap-3 sm:flex">
+        <button
+          onClick={() => go(i + 1)}
+          aria-label="Next"
+          disabled={i >= stories.length - 1}
+          className="flex h-11 w-11 items-center justify-center border-[3px] border-border font-pixel text-cream hover:border-cream disabled:opacity-0"
+        >
+          &rarr;
+        </button>
+      </div>
+      <Link href="/wrapped" className="sr-only">
+        Make your own Git City Wrapped
+      </Link>
+    </main>
+  );
+}
