@@ -46,3 +46,32 @@ export async function ensureWrappedBuilding(login: string, visitorKey: string): 
     return false;
   }
 }
+
+// ─── Opens (migration 195) ────────────────────────────────────
+// Both helpers tolerate the table being absent: the page works before 195 is applied.
+
+export async function recordWrappedOpen(login: string, year: number, avatarUrl: string | null): Promise<void> {
+  const { error } = await getSupabaseAdmin().rpc("record_wrapped_open", {
+    p_login: login,
+    p_year: year,
+    p_avatar: avatarUrl,
+  });
+  if (error && !/does not exist|Could not find/i.test(error.message)) {
+    console.error("wrapped: record open failed", error.message);
+  }
+}
+
+export interface WrappedProof {
+  total: number;
+  latest: { login: string; avatar_url: string | null }[];
+}
+
+export async function getWrappedProof(year: number): Promise<WrappedProof | null> {
+  const sb = getSupabaseAdmin();
+  const [{ count, error }, { data }] = await Promise.all([
+    sb.from("wrapped_opens").select("login", { count: "exact", head: true }).eq("year", year),
+    sb.from("wrapped_opens").select("login, avatar_url").eq("year", year).order("first_at", { ascending: false }).limit(20),
+  ]);
+  if (error || !count) return null;
+  return { total: count, latest: data ?? [] };
+}

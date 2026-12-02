@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { normalizeLogin } from "@/lib/wrapped";
-import { ensureWrappedBuilding } from "@/lib/wrapped-building";
+import { after } from "next/server";
+import { getWrapped, normalizeLogin } from "@/lib/wrapped";
+import { ensureWrappedBuilding, recordWrappedOpen } from "@/lib/wrapped-building";
 
 export const maxDuration = 60;
 
@@ -14,5 +15,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     request.headers.get("x-real-ip") ??
     "unknown";
   const ok = await ensureWrappedBuilding(login, key);
+  // Count the open for /wrapped's counter (cached data, no extra GitHub call).
+  after(async () => {
+    const data = await getWrapped(login).catch(() => null);
+    if (data) await recordWrappedOpen(data.login.toLowerCase(), data.year, data.avatarUrl);
+  });
   return NextResponse.json({ ok });
 }
