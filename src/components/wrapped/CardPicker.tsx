@@ -34,7 +34,7 @@ export function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-export default function CardPicker({ v, img, onClose }: { v: View; img: HTMLImageElement; onClose: () => void }) {
+export default function CardPicker({ v, img, onBack }: { v: View; img: HTMLImageElement; onBack: () => void }) {
   const [map, setMap] = useState<BayMap | null>(null);
   const [ci, setCi] = useState(0);
   const [ai, setAi] = useState(0);
@@ -87,11 +87,11 @@ export default function CardPicker({ v, img, onClose }: { v: View; img: HTMLImag
     function onKey(e: KeyboardEvent) {
       if (e.key === "ArrowRight") setCi((c) => Math.min(cards.length - 1, c + 1));
       if (e.key === "ArrowLeft") setCi((c) => Math.max(0, c - 1));
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onBack();
     }
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [cards.length, onClose]);
+  }, [cards.length, onBack]);
 
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
@@ -123,8 +123,8 @@ export default function CardPicker({ v, img, onClose }: { v: View; img: HTMLImag
           </button>
         ))}
       </div>
-      <button onClick={onClose} aria-label="Close" className="absolute !border-0 !bg-transparent !p-0 text-[#8c8c9c]" style={{ top: 30, right: 10, fontSize: 18 }}>
-        &times;
+      <button onClick={onBack} aria-label="Back to the stories" className="absolute !border-0 !bg-transparent !p-0 text-[#8c8c9c]" style={{ top: 34, left: 10, fontSize: 14 }}>
+        &larr;
       </button>
 
       {cards.map((c, i) => {
