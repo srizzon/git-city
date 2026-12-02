@@ -1,0 +1,25 @@
+/* DOM controls the Wrapped stories put over the canvas (story units: 1 unit = 1px of the stage). */
+.wpx { font-family: "Silkscreen", monospace; text-transform: uppercase; color: #e8dcc8; }
+.wpx button { font-family: inherit; text-transform: uppercase; background: #161618; color: #e8dcc8; border: 3px solid #2a2a30; padding: 8px 14px; font-size: 12px; cursor: pointer; }
+.wpx button:hover { border-color: #e8dcc8; }
+.wpx .opts { position: absolute; left: 28px; right: 28px; display: flex; flex-direction: column; gap: 10px; z-index: 4; }
+.wpx .opts button { width: 100%; padding: 14px; font-size: 14px; text-align: center; position: relative; transition: background .2s, border-color .2s, color .2s, opacity .3s; }
+.wpx .opts button.right { background: #c8e64a; border-color: #c8e64a; color: #0d0d0f; }
+.wpx .opts button.picked { border-color: #e8dcc8; }
+.wpx .opts button.wrong { border-color: #3a3a44; color: #5c5c6c; }
+.wpx .opts button.wrong::after { content: ""; position: absolute; left: 18%; top: 50%; height: 3px; background: #8c8c9c; width: 0; animation: wpx-cross .35s ease-out forwards; }
+@keyframes wpx-cross { to { width: 64%; } }
+.wpx .opts button.fade { opacity: .25; }
+.wpx .guess { position: absolute; left: 28px; right: 28px; z-index: 4; display: flex; flex-direction: column; gap: 18px; }
+.wpx .guess input { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; background: transparent; cursor: pointer; }
+.wpx .guess input::-webkit-slider-runnable-track { height: 3px; background: #2a2a30; }
+.wpx .guess input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 24px; background: #e8dcc8; margin-top: -10.5px; border: none; }
+.wpx .guess input::-moz-range-track { height: 3px; background: #2a2a30; }
+.wpx .guess input::-moz-range-thumb { width: 14px; height: 24px; background: #e8dcc8; border: none; border-radius: 0; }
+.wpx .guess .val { text-align: center; font-size: 32px; color: #e8dcc8; }
+.wpx .guess button { width: 100%; padding: 14px; font-size: 14px; }
+.wpx .share { position: absolute; left: 28px; right: 28px; top: 579px; height: 45px; display: flex; gap: 10px; z-index: 5; opacity: 0; transform: translateY(12px); transition: opacity .35s, transform .35s; pointer-events: none; }
+.wpx .share.on { opacity: 1; transform: none; pointer-events: auto; }
+.wpx .share button { padding: 0; height: 100%; font-size: 14px; }
+.wpx .share .main { flex: 2; background: #c8e64a; border-color: #c8e64a; color: #0d0d0f; }
+.wpx .share .alt { flex: 1; }
