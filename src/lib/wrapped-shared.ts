@@ -32,8 +32,22 @@ export interface WrappedData {
   languages: WrappedLanguage[]; // top 5
   // Last 53 weeks of the year as levels 0-4, for the pixel grid.
   grid: number[];
+  /** Contributions per day of the year, Jan 1 first, up to the last day GitHub returned. */
+  days: number[];
+  /** Top 5 repos by this dev's commits this year. */
+  topRepos: { name: string; commits: number }[];
   topPercent: number | null; // e.g. 2 = Top 2% of Git City devs this year
+  /** Share of Git City devs with fewer contributions this year (0-99), null when unknown. */
+  beatPercent: number | null;
   title: PowerTitle;
+}
+
+/** The dev's place in Git City (not cached with the GitHub data: it changes on login). */
+export interface WrappedCity {
+  /** Order in which they first logged in (#1 = first). Null until they log in. */
+  resident: { no: number; since: string } | null;
+  /** Their building's lot, in city units (metres from downtown SF). */
+  lot: { x: number; z: number; downtown: boolean } | null;
 }
 
 // Building-height titles: the meme badge ("GOD MODE" on git-wrapped).

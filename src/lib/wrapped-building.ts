@@ -1,7 +1,8 @@
 import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { createDeveloperFromGitHub } from "@/lib/create-developer";
-import { assignCityLot } from "@/lib/city-lots";
+import { assignCityLot, getCityLot } from "@/lib/city-lots";
+import type { WrappedCity } from "@/lib/wrapped-shared";
 
 // Opening anyone's Wrapped puts their building in the city. New buildings are
 // capped per visitor (same add_requests budget as the city's lookups) so the
@@ -74,4 +75,23 @@ export async function getWrappedProof(year: number): Promise<WrappedProof | null
   ]);
   if (error || !count) return null;
   return { total: count, latest: data ?? [] };
+}
+
+// ─── The dev's place in the city (migration 196 for the resident number) ───
+
+const SINCE = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+export async function getWrappedCity(login: string): Promise<WrappedCity> {
+  const sb = getSupabaseAdmin();
+  const byLogin = (cols: string) => sb.from("developers").select(cols).eq("github_login", login.toLowerCase()).maybeSingle();
+  // Before migration 196 the column is missing: fall back so the lot still shows.
+  let res = await byLogin("id, resident_no, claimed_at");
+  if (res.error) res = await byLogin("id, claimed_at");
+  const data = res.data as { id: number; resident_no?: number | null; claimed_at: string | null } | null;
+  if (!data) return { resident: null, lot: null };
+  const lot = await getCityLot(sb, data.id);
+  return {
+    resident: data.resident_no && data.claimed_at ? { no: data.resident_no, since: SINCE.format(new Date(data.claimed_at)) } : null,
+    lot: lot ? { x: lot.x, z: lot.z, downtown: lot.downtown } : null,
+  };
 }
