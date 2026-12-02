@@ -37,7 +37,7 @@ function commitScene(c: CommitView, head: string, punch: string, last: boolean) 
     .reverse();
   const cmd = label("$ git commit -m", 12, MUTED, { bottom: y - 4 });
   const signTop = Math.max(time.bottom + 18, cmd.box.y / PX.S - 14);
-  const end = label(punch, 12, CREAM, { cy: GROUND_F + 42 });
+  const end = label(punch, 12, CREAM, { cy: GROUND_F + 24 });
   // The tower under the billboard and the city around it.
   const main = makeTower(W / 2 - 60, 120, GROUND_F - SIGN_BOTTOM - 12, 7);
   const city = skyline(last ? 23 : 21, [[main.x - 6, main.x + main.w + 6]], { minH: 40, maxH: 170, from: last ? -260 : -30, to: last ? W + 260 : W + 30 });

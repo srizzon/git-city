@@ -23,3 +23,16 @@
 .wpx .share button { padding: 0; height: 100%; font-size: 14px; }
 .wpx .share .main { flex: 2; background: #c8e64a; border-color: #c8e64a; color: #0d0d0f; }
 .wpx .share .alt { flex: 1; }
+
+/* The loading squares: each one lights in turn, like a year filling in. */
+.wpx-load {
+  background: #1e1e24;
+  animation: wpx-load 1.6s steps(1) infinite;
+}
+@keyframes wpx-load {
+  0% { background: #1e1e24; }
+  20% { background: #3d4a14; }
+  40% { background: #6b8418; }
+  60% { background: #c8e64a; }
+  80% { background: #1e1e24; }
+}

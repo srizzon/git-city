@@ -30,5 +30,9 @@ export interface StoryDef {
   id: string;
   /** Skip the story for devs without the data it needs. */
   when?: (v: View) => boolean;
+  /** A story made to be posted: the share button shows this many seconds in, once the reveal is done. */
+  share?: number;
+  /** A chapter screen: dropped when none of the stories after it play. */
+  chapter?: boolean;
   make: (ctx: StoryCtx) => Motion;
 }
