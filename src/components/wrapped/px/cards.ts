@@ -1,6 +1,6 @@
 import {
   BG, BORDER, C, CREAM, DIM, H, L, MARGIN, MONTH_SHORT, MUTED, PX, R, SAFE_B, SAFE_T, W,
-  cutTo, fitTo, fmt, mix, place, ramp, textEl, towerAt, valueEl, wpx, type G,
+  cutTo, fitTo, fmt, mix, place, ramp, textEl, towerAt, tr, duelLine, valueEl, wpx, type G,
 } from "./core";
 import { drawBayMap, placeName, type BayMap } from "./bay-map";
 import { WD_PLURAL, WD_SHORT, type View } from "./view";
@@ -65,14 +65,14 @@ function header(g: G, v: View, img: CanvasImageSource, top: number) {
 }
 
 const summaryRows = (v: View): [string, string][] => [
-  ["Best month", v.sum.bestMonth], ["Top repo", v.sum.topRepo],
-  ["Language", v.sum.language], ["Streak", v.sum.streak],
-  ["Coding day", v.sum.codingDay], ["Active days", v.sum.activeDays],
+  [tr("Best month", "Melhor mês"), v.sum.bestMonth], [tr("Top repo", "Repo top"), v.sum.topRepo],
+  [tr("Language", "Linguagem"), v.sum.language], [tr("Streak", "Sequência"), v.sum.streak],
+  [tr("Coding day", "Dia favorito"), v.sum.codingDay], [tr("Active days", "Dias ativos"), v.sum.activeDays],
 ];
 
 const tiles: Card = {
   id: "tiles",
-  name: "Tiles",
+  get name() { return tr("Tiles", "Blocos"); },
   draw(g, { v, img, acc }) {
     const S = PX.S;
     const X = 20, WW = W - 40, GAP = 8, PAD = 14;
@@ -94,7 +94,7 @@ const tiles: Card = {
     let y = hy + AV + 16;
     const w1 = 196, w2 = WW - w1 - GAP, h1 = 120;
     tile(X, y, w1, h1, acc);
-    L("Contributions", 12, BG, X + PAD, y + PAD).real(g);
+    L(tr("Contributions", "Contribuições"), 12, BG, X + PAD, y + PAD).real(g);
     L(fmt(v.total), fitTo(fmt(v.total), w1 - 2 * PAD, 40), BG, X + PAD, y + 36).real(g);
     const max = Math.max(1, ...v.months), bw = (w1 - 2 * PAD - 11 * 3) / 12;
     v.months.forEach((m, i) => {
@@ -104,13 +104,13 @@ const tiles: Card = {
     });
     const x2 = X + w1 + GAP;
     tile(x2, y, w2, h1, TILE);
-    L("Streak", 12, MUTED, x2 + PAD, y + PAD).real(g);
+    L(tr("Streak", "Sequência"), 12, MUTED, x2 + PAD, y + PAD).real(g);
     const sn = String(v.streak?.n ?? 0);
     const st = L(sn, fitTo(sn, w2 - 2 * PAD, 40), acc, x2 + PAD, y + 36);
     st.real(g);
     const one = (v.streak?.n ?? 0) === 1;
-    L(one ? "day" : "days", 12, CREAM, x2 + PAD, st.bottom + 12).real(g);
-    L("in a row", 12, CREAM, x2 + PAD, st.bottom + 28).real(g);
+    L(one ? tr("day", "dia") : tr("days", "dias"), 12, CREAM, x2 + PAD, st.bottom + 12).real(g);
+    L(tr("in a row", "seguidos"), 12, CREAM, x2 + PAD, st.bottom + 28).real(g);
     y += h1 + GAP;
     const half = (WW - GAP) / 2;
     const cell = (x: number, yy: number, h: number, fill: string, lab: string, val: string, ink: string, sub: string) => {
@@ -121,11 +121,11 @@ const tiles: Card = {
       const shown = size < 12 ? cutTo(val, 12, half - 2 * PAD) : val;
       place(textEl(shown, Math.max(12, size), 0, ink), { left: x + PAD, bottom: yy + h - PAD }).real(g);
     };
-    cell(X, y, 72, CREAM, "Best month", v.sum.bestMonth, BG, FAINT);
-    cell(X + half + GAP, y, 72, TILE, "Coding day", v.sum.codingDay, CREAM, MUTED);
+    cell(X, y, 72, CREAM, tr("Best month", "Melhor mês"), v.sum.bestMonth, BG, FAINT);
+    cell(X + half + GAP, y, 72, TILE, tr("Coding day", "Dia favorito"), v.sum.codingDay, CREAM, MUTED);
     y += 72 + GAP;
     tile(X, y, WW, 60, TILE);
-    const lab = L("Language", 12, MUTED, X + PAD, y + PAD);
+    const lab = L(tr("Language", "Linguagem"), 12, MUTED, X + PAD, y + PAD);
     lab.real(g);
     const top = v.langs[0];
     if (top) {
@@ -147,22 +147,22 @@ const tiles: Card = {
       g.fillRect(bx * S, by * S, bW * S, 8 * S);
     }
     y += 60 + GAP;
-    cell(X, y, 64, TILE, "Top repo", v.sum.topRepo, CREAM, MUTED);
-    cell(X + half + GAP, y, 64, TILE, "Active days", v.sum.activeDays, CREAM, MUTED);
+    cell(X, y, 64, TILE, tr("Top repo", "Repo top"), v.sum.topRepo, CREAM, MUTED);
+    cell(X + half + GAP, y, 64, TILE, tr("Active days", "Dias ativos"), v.sum.activeDays, CREAM, MUTED);
     foot(g, acc);
   },
 };
 
 const summary: Card = {
   id: "summary",
-  name: "Summary",
+  get name() { return tr("Summary", "Resumo"); },
   draw(g, { v, img, acc }) {
     header(g, v, img, SAFE_T + 10);
     const yr = C(`${v.year} Wrapped`, 20, CREAM, SAFE_T + 50);
     yr.real(g);
     const hero = C(fmt(v.total), Math.min(48, fitTo(fmt(v.total), W - 2 * MARGIN, 48)), acc, yr.bottom + 34);
     hero.real(g);
-    const hl = C("contributions", 12, MUTED, hero.bottom + 12);
+    const hl = C(tr("contributions", "contribuições"), 12, MUTED, hero.bottom + 12);
     hl.real(g);
     const COLW = (W - 2 * MARGIN - 16) / 2, GX = [MARGIN, MARGIN + COLW + 16], GY = hl.bottom + 40;
     summaryRows(v).forEach(([l, val], i) => {
@@ -176,14 +176,14 @@ const summary: Card = {
 
 const receipt: Card = {
   id: "receipt",
-  name: "Receipt",
+  get name() { return tr("Receipt", "Recibo"); },
   draw(g, { v, acc }) {
     const S = PX.S;
     const paper = mix(CREAM, acc, 0.12), ink = BG, PXL = 30, PW = W - 60, X1 = PXL + 18, X2 = PXL + PW - 18;
     const rows: [string, string][] = [
-      ["Active days", v.sum.activeDays], ["Best month", v.sum.bestMonth],
-      ["Best day", v.bestDay ? `${v.bestDay.label} · ${fmt(v.bestDay.count)}` : "—"], ["Streak", v.sum.streak],
-      ["Top repo", v.sum.topRepo], ["Language", v.sum.language], ["Coding day", v.sum.codingDayOne],
+      [tr("Active days", "Dias ativos"), v.sum.activeDays], [tr("Best month", "Melhor mês"), v.sum.bestMonth],
+      [tr("Best day", "Melhor dia"), v.bestDay ? `${v.bestDay.label} · ${fmt(v.bestDay.count)}` : "—"], [tr("Streak", "Sequência"), v.sum.streak],
+      [tr("Top repo", "Repo top"), v.sum.topRepo], [tr("Language", "Linguagem"), v.sum.language], [tr("Coding day", "Dia favorito"), v.sum.codingDayOne],
     ];
     const top = SAFE_T - 4, bottom = SAFE_B - 40;
     g.fillStyle = paper;
@@ -222,20 +222,20 @@ const receipt: Card = {
       g.fillStyle = ink;
       g.fillRect((X1 + d * bw) * S, (by + (4 - lv) * 6) * S, Math.max(0.6, bw) * S, (lv * 6 + 6) * S);
     });
-    C(`one bar per day of ${v.year}`, 12, FAINT, by + 40).real(g);
+    C(tr(`one bar per day of ${v.year}`, `uma barra por dia de ${v.year}`), 12, FAINT, by + 40).real(g);
     foot(g, acc);
   },
 };
 
 const calendar: Card = {
   id: "calendar",
-  name: "Calendar",
+  get name() { return tr("Calendar", "Calendário"); },
   draw(g, { v, acc }) {
     const S = PX.S;
     const Rr = ramp(acc);
-    const t = C(`${v.year}, day by day`, 16, CREAM, SAFE_T);
+    const t = C(tr(`${v.year}, day by day`, `${v.year}, dia a dia`), 16, CREAM, SAFE_T);
     t.real(g);
-    const t2 = C("contributions each month", 12, MUTED, t.bottom + 12);
+    const t2 = C(tr("contributions each month", "contribuições por mês"), 12, MUTED, t.bottom + 12);
     t2.real(g);
     const COLS = 3, CG = (W - 2 * MARGIN - COLS * 70) / (COLS - 1), P = 10, Y0 = t2.bottom + 26, BH = 90;
     for (let m = 0; m < 12; m++) {
@@ -260,7 +260,7 @@ const calendar: Card = {
 
 const resident: Card = {
   id: "resident",
-  name: "Resident",
+  get name() { return tr("Resident", "Morador"); },
   draw(g, { v, img, acc }) {
     const S = PX.S;
     const X = 24, WW = W - 48, Y = SAFE_T, HH = 360;
@@ -268,7 +268,7 @@ const resident: Card = {
     g.fillRect(X * S, Y * S, WW * S, HH * S);
     g.fillStyle = acc;
     g.fillRect(X * S, Y * S, WW * S, 34 * S);
-    L("GIT CITY · RESIDENT", 12, BG, X + 16, Y + 11).real(g);
+    L(tr("GIT CITY · RESIDENT", "GIT CITY · MORADOR"), 12, BG, X + 16, Y + 11).real(g);
     R(String(v.year), 12, BG, X + WW - 16, Y + 11).real(g);
     const AV = 112, ax = (W - AV) / 2, ay = Y + 62;
     g.fillStyle = BORDER;
@@ -277,19 +277,19 @@ const resident: Card = {
     const handle = "@" + v.login;
     const nm = C(handle, fitTo(handle, WW - 40, 24), CREAM, ay + AV + 28);
     nm.real(g);
-    const lb = C("Resident no.", 12, MUTED, nm.bottom + 34);
+    const lb = C(tr("Resident no.", "Morador nº"), 12, MUTED, nm.bottom + 34);
     lb.real(g);
     const no = "#" + String(v.resident?.no ?? 0).padStart(5, "0");
     const rk = C(no, Math.min(48, fitTo(no, WW - 40, 48)), acc, lb.bottom + 14);
     rk.real(g);
-    C("since " + (v.resident?.since ?? ""), 12, MUTED, rk.bottom + 22).real(g);
+    C(tr("since ", "desde ") + (v.resident?.since ?? ""), 12, MUTED, rk.bottom + 22).real(g);
     foot(g, acc);
   },
 };
 
 const duel: Card = {
   id: "duel",
-  name: "Duel",
+  get name() { return tr("Duel", "Duelo"); },
   draw(g, { v, acc }) {
     const S = PX.S;
     const d = v.duel!;
@@ -297,9 +297,9 @@ const duel: Card = {
     const win = WD_PLURAL[d.a];
     const w = C(win, fitTo(win, W - 2 * MARGIN, 48), acc, SAFE_T + 20);
     w.real(g);
-    const s1 = C(va === vb ? `tied with ${WD_PLURAL[d.b]}` : `beat ${WD_PLURAL[d.b]} by ${fmt(va - vb)}`, 16, CREAM, w.bottom + 18);
+    const s1 = C(duelLine(d.b, va - vb), 16, CREAM, w.bottom + 18);
     s1.real(g);
-    const s2 = C(d.flips === 0 ? "and never lost the lead" : `after ${d.flips} lead ${d.flips === 1 ? "change" : "changes"}`, 12, MUTED, s1.bottom + 20);
+    const s2 = C(d.flips === 0 ? tr("and never lost the lead", "e nunca perderam a liderança") : d.flips === 1 ? tr("after 1 lead change", "depois de 1 virada") : tr(`after ${d.flips} lead changes`, `depois de ${d.flips} viradas`), 12, MUTED, s1.bottom + 20);
     s2.real(g);
     const ground = SAFE_B - 96, TOP = s2.bottom + 60, HT = ground - TOP, TW = 92;
     g.fillStyle = BORDER;
@@ -319,14 +319,14 @@ const duel: Card = {
 
 const address: Card = {
   id: "address",
-  name: "Address",
+  get name() { return tr("Address", "Endereço"); },
   draw(g, { v, acc, map }) {
     const S = PX.S;
     if (!map || !v.lot) return;
     const where = placeName(map, v.lot);
     const t = C(where, Math.min(24, fitTo(where, W - 2 * MARGIN, 24)), acc, SAFE_T + 6);
     t.real(g);
-    const t2 = C("is where my building stands", 12, MUTED, t.bottom + 12);
+    const t2 = C(tr("is where my building stands", "é onde fica meu prédio"), 12, MUTED, t.bottom + 12);
     t2.real(g);
     const MW = 300, my = t2.bottom + 24;
     const [px, py] = drawBayMap(g, map, acc, (W - MW) / 2, my, MW, v.lot);

@@ -1,6 +1,6 @@
 import {
   BODY, BORDER, CREAM, DIM, GROUND, H, LIME, MARGIN, MUTED, PX, RAISED, W,
-  clamp, fadeText, fitTo, fmt, label, place, textEl, wpx, type El,
+  clamp, fadeText, fitTo, fmt, label, place, textEl, wpx, type El, tr, duelLine,
 } from "../core";
 import type { StoryDef } from "../story";
 import { fitLabel } from "./helpers-a";
@@ -29,13 +29,13 @@ export const weekday: StoryDef = {
     const flips = duel.flips;
 
     // the question says what the towers are; the answer replaces it
-    const q1 = label("What day do you", 20, CREAM, { top: 96 });
-    const q2 = label("code the most?", 20, CREAM, { top: q1.bottom + 16 });
+    const q1 = label(tr("What day do you", "Em que dia você"), 20, CREAM, { top: 96 });
+    const q2 = label(tr("code the most?", "mais programa?"), 20, CREAM, { top: q1.bottom + 16 });
     // three tiers, each said once (the roofs already show the scores):
     // the answer big in lime, the margin in cream, the fun fact small and muted
     const won = label(WD_PLURAL[A], fitTo(WD_PLURAL[A], W - 2 * MARGIN, 40), LIME, { top: 100 });
-    const cap1 = fitLabel(tie ? `tied with ${WD_PLURAL[B]}` : `beat ${WD_PLURAL[B]} by ${fmt(fin[A] - fin[B])}`, [16, 12], CREAM, { top: won.bottom + 18 });
-    const cap2Text = flips === 0 ? (tie ? null : "and never lost the lead") : flips === 1 ? "after 1 lead change" : `after ${flips} lead changes`;
+    const cap1 = fitLabel(duelLine(B, tie ? 0 : fin[A] - fin[B]), [16, 12], CREAM, { top: won.bottom + 18 });
+    const cap2Text = flips === 0 ? (tie ? null : tr("and never lost the lead", "e nunca perderam a liderança")) : flips === 1 ? tr("after 1 lead change", "depois de 1 virada") : tr(`after ${flips} lead changes`, `depois de ${flips} viradas`);
     const cap2 = label(cap2Text ?? "after 0 lead changes", 12, MUTED, { top: cap1.bottom + 26 });
     // towers
     const TWW = 92, CL = W / 2 - 66, CR = W / 2 + 66;

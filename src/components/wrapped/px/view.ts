@@ -1,11 +1,9 @@
 import type { WrappedCity, WrappedData } from "@/lib/wrapped-shared";
-import { MONTH_NAMES, MONTH_SHORT } from "./core";
+import { LANG, MONTH_NAMES, MONTH_SHORT, WD_ONE, WD_PLURAL, WD_SHORT, tr } from "./core";
 
 // Everything the stories and cards read, derived once from the dev's data.
 
-export const WD_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-export const WD_PLURAL = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
-export const WD_ONE = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+export { WD_ONE, WD_PLURAL, WD_SHORT };
 
 export interface View {
   login: string;
@@ -52,7 +50,7 @@ export interface View {
 const doyOf = (iso: string, year: number) => Math.round((Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) - Date.UTC(year, 0, 1)) / 864e5);
 export const dayLabel = (year: number, doy: number) => {
   const d = new Date(Date.UTC(year, 0, 1 + doy));
-  return `${MONTH_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  return LANG.cur === "pt" ? `${d.getUTCDate()} ${MONTH_SHORT[d.getUTCMonth()]}` : `${MONTH_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}`;
 };
 
 export function makeView(d: WrappedData, city: WrappedCity): View {
@@ -107,13 +105,16 @@ export function makeView(d: WrappedData, city: WrappedCity): View {
     week,
     duel,
     bestDay,
-    resident: city.resident,
+    resident: city.resident && {
+      no: city.resident.no,
+      since: new Intl.DateTimeFormat(LANG.cur === "pt" ? "pt-BR" : "en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(city.resident.since)),
+    },
     lot: city.lot,
     sum: {
       bestMonth: d.contributions ? MONTH_NAMES[order[0][1]] : "—",
       topRepo: repos[0]?.name ?? "—",
       language: d.languages[0]?.name ?? "—",
-      streak: `${d.longestStreak} ${d.longestStreak === 1 ? "day" : "days"}`,
+      streak: `${d.longestStreak} ${d.longestStreak === 1 ? tr("day", "dia") : tr("days", "dias")}`,
       codingDay: d.contributions ? WD_PLURAL[bwMon] : "—",
       codingDayOne: d.contributions ? WD_ONE[bwMon] : "—",
       activeDays: String(d.activeDays),

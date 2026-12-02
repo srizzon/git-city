@@ -18,8 +18,52 @@ export const DIM = "#2a2a30";
 export const RAISED = "#161618";
 export const BODY = "#1c1c20";
 export const LV = ["#1e1e24", "#3d4a14", "#6b8418", "#a3c22e", "#c8e64a"];
-export const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-export const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+// ─── Language ─────────────────────────────────────────────────
+// The Wrapped speaks the viewer's language (English or Portuguese). setLang swaps the
+// name lists in place, so every story and card reads the current ones; tr(en, pt) picks a line.
+
+export type WLang = "en" | "pt";
+export const LANG = { cur: "en" as WLang };
+export const tr = (en: string, pt: string) => (LANG.cur === "pt" ? pt : en);
+
+const NAMES = {
+  en: {
+    monthShort: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    month: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    wdShort: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    wdPlural: ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"],
+    wdOne: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+  },
+  pt: {
+    monthShort: ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"],
+    month: ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"],
+    wdShort: ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"],
+    wdPlural: ["Segundas", "Terças", "Quartas", "Quintas", "Sextas", "Sábados", "Domingos"],
+    wdOne: ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"],
+  },
+};
+export const MONTH_SHORT = [...NAMES.en.monthShort];
+export const MONTH_NAMES = [...NAMES.en.month];
+export const WD_SHORT = [...NAMES.en.wdShort];
+export const WD_PLURAL = [...NAMES.en.wdPlural];
+export const WD_ONE = [...NAMES.en.wdOne];
+
+/** "beat X by n" / "tied with X" for the weekday duel, with Portuguese articles (as sextas, os sábados). */
+export function duelLine(loser: number, by: number) {
+  const pt = `${loser >= 5 ? "os" : "as"} ${NAMES.pt.wdPlural[loser].toLowerCase()}`;
+  return by === 0 ? tr(`tied with ${NAMES.en.wdPlural[loser]}`, `empataram com ${pt}`) : tr(`beat ${NAMES.en.wdPlural[loser]} by ${fmt(by)}`, `venceram ${pt} por ${fmt(by)}`);
+}
+
+export function setLang(l: WLang) {
+  LANG.cur = l;
+  const n = NAMES[l];
+  MONTH_SHORT.splice(0, 12, ...n.monthShort);
+  MONTH_NAMES.splice(0, 12, ...n.month);
+  WD_SHORT.splice(0, 7, ...n.wdShort);
+  WD_PLURAL.splice(0, 7, ...n.wdPlural);
+  WD_ONE.splice(0, 7, ...n.wdOne);
+}
 export const FONT = "Silkscreen";
 
 /** Device pixels per unit. 2 on screen; raised to 3 when exporting 1080-wide images. */
@@ -33,7 +77,7 @@ export const outQuart = (x: number) => 1 - Math.pow(1 - x, 4);
 export const outBack = (x: number) => 1 + 2.4 * Math.pow(x - 1, 3) + 1.4 * Math.pow(x - 1, 2);
 export const inQuad = (x: number) => x * x;
 export const easeIO = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-export const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
+export const fmt = (n: number) => Math.round(n).toLocaleString(LANG.cur === "pt" ? "pt-BR" : "en-US");
 
 // Deterministic scatter, so a replay looks the same.
 let seedV = 7;
@@ -356,7 +400,7 @@ export function towerAt(g: G, x: number, ground: number, w: number, h: number, a
 export async function fontReady() {
   if (typeof document === "undefined") return;
   try {
-    await Promise.all([document.fonts.load(`20px ${FONT}`), document.fonts.load(`96px ${FONT}`)]);
+    await Promise.all([document.fonts.load(`20px ${FONT}`, "Aã çé"), document.fonts.load(`96px ${FONT}`, "Aã çé")]);
   } catch {
     /* fall back to whatever is there */
   }

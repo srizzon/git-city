@@ -1,6 +1,6 @@
 import {
   CREAM, GROUND, LIME, MONTH_NAMES, MUTED, PX, W,
-  clamp, cityLayout, drawCity, fmt, outCubic, textEl, type CityMode, type G,
+  clamp, cityLayout, drawCity, fmt, outCubic, textEl, type CityMode, type G, tr,
 } from "../core";
 import type { StoryDef } from "../story";
 import { fitLabel, plural } from "./helpers-a";
@@ -25,8 +25,8 @@ export const bestMonth: StoryDef = {
     const big = Math.min(3, (W - 56) / (right - left)), mid = (left + right) / 2;
     const k = (t: number) => outCubic(clamp((t - Z) / ZD));
     const r1 = fitLabel(MONTH_NAMES[BEST], [48, 40, 32], LIME, { top: 110 });
-    const r2 = fitLabel(`${fmt(MONTHS[BEST])} ${plural(MONTHS[BEST], "contribution", "contributions")}`, [16, 12], CREAM, { top: r1.bottom + 16 });
-    const note = !hasRival ? "Your only month with code" : diff === 0 ? `Tied with ${MONTH_NAMES[vs]}` : `${fmt(diff)} more than ${MONTH_NAMES[vs]}`;
+    const r2 = fitLabel(`${fmt(MONTHS[BEST])} ${plural(MONTHS[BEST], tr("contribution", "contribuição"), tr("contributions", "contribuições"))}`, [16, 12], CREAM, { top: r1.bottom + 16 });
+    const note = !hasRival ? tr("Your only month with code", "Seu único mês com código") : diff === 0 ? tr(`Tied with ${MONTH_NAMES[vs]}`, `Empatou com ${MONTH_NAMES[vs]}`) : tr(`${fmt(diff)} more than ${MONTH_NAMES[vs]}`, `${fmt(diff)} a mais que ${MONTH_NAMES[vs]}`);
     const r3 = fitLabel(note, [16, 12], MUTED, { top: r2.bottom + 12 });
     const plus = textEl(`+${fmt(diff)}`, 12, 0, CREAM);
     const mode = (): CityMode => ({ blink: true });

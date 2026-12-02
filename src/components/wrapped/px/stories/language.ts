@@ -1,6 +1,6 @@
 import {
   CREAM, DIM, GROUND, LIME, MARGIN, MUTED, PX, W,
-  clamp, cityLayout, cutTo, drawCity, fadeText, fitSize, label, outCubic, place, rnd, setSeed, textEl, wpx, type El, type G,
+  clamp, cityLayout, cutTo, drawCity, fadeText, fitSize, label, outCubic, place, rnd, setSeed, textEl, wpx, type El, type G, tr,
 } from "../core";
 import type { StoryDef } from "../story";
 
@@ -149,11 +149,11 @@ export const language: StoryDef = {
   make({ v, host, now }) {
     const langs = v.langs;
     const answer = langs[0].name;
-    const q1 = label("What did you write", 20, CREAM, { top: 96 });
-    const q2 = label("the most?", 20, CREAM, { top: q1.bottom + 10 });
+    const q1 = label(tr("What did you write", "O que você mais"), 20, CREAM, { top: 96 });
+    const q2 = label(tr("the most?", "escreveu?"), 20, CREAM, { top: q1.bottom + 10 });
     const wd = bigWord(answer, q2.bottom + 70);
     // Under the word: the share, then the runners-up as list rows (none when one language is 100%).
-    const pct = label(`${langs[0].pct}% of your code`, 16, CREAM, { top: wd.bottom + 36 });
+    const pct = label(tr(`${langs[0].pct}% of your code`, `${langs[0].pct}% do seu código`), 16, CREAM, { top: wd.bottom + 36 });
     const rows = langs.slice(1, 3).map((l, i) => row(l.name, l.pct, i + 1, pct.bottom + 40 + i * 30, ROW_COLORS[i + 1]));
 
     // Two popular decoys that aren't any of the dev's own languages, and the order, fixed per dev.

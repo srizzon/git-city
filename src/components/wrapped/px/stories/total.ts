@@ -1,7 +1,7 @@
 import {
   BORDER, CREAM, DIM, GROUND, H, LIME, MARGIN, MONTH_NAMES, MUTED, PX, W,
   clamp, fadeText, fitSize, fmt, label, outCubic, place, rnd, setSeed, textEl,
-  type El, type G,
+  type El, type G, tr,
 } from "../core";
 import type { StoryDef } from "../story";
 import { plural } from "./helpers-a";
@@ -60,10 +60,10 @@ export const total: StoryDef = {
     const TOP = 150;
     const probe = place(textEl(fmt(TOTAL), NS, 0, LIME), { cx: W / 2, top: TOP });
     const capsAt = (numBottom: number) => {
-      const lab = label(`${plural(TOTAL, "contribution", "contributions")} in ${v.year}`, 16, CREAM, { top: numBottom + 18 });
-      const l1 = label("More than", 16, MUTED, { top: lab.bottom + 44 });
+      const lab = label(`${plural(TOTAL, tr("contribution", "contribuição"), tr("contributions", "contribuições"))} ${tr("in", "em")} ${v.year}`, 16, CREAM, { top: numBottom + 18 });
+      const l1 = label(tr("More than", "Mais que"), 16, MUTED, { top: lab.bottom + 44 });
       const pct = place(textEl((v.beatPercent ?? 94) + "%", 48, 0, LIME), { cx: W / 2, top: l1.bottom + 12 });
-      const l2 = label("of the devs in Git City", 16, MUTED, { top: pct.bottom + 12 });
+      const l2 = label(tr("of the devs in Git City", "dos devs da Git City"), 16, MUTED, { top: pct.bottom + 12 });
       return { lab, l1, pct, l2 };
     };
     // Only brag when it's true: without a rank, or under half the city, the block goes and the

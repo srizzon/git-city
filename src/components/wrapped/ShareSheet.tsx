@@ -18,7 +18,7 @@ export function shareTargets(url: string, text: string) {
   ];
 }
 
-export function CopyButton({ value, label, className }: { value: string; label: string; className?: string }) {
+export function CopyButton({ value, label, doneLabel = "Copied", className }: { value: string; label: string; doneLabel?: string; className?: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -29,7 +29,7 @@ export function CopyButton({ value, label, className }: { value: string; label: 
       }}
       className={className}
     >
-      {done ? "Copied" : label}
+      {done ? doneLabel : label}
     </button>
   );
 }

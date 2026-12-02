@@ -1,7 +1,7 @@
 import {
   BORDER, CREAM, DIM, GROUND, H, LIME, LV, MARGIN, MUTED, PX, W,
   clamp, cutTo, fit, imageEl, outCubic, outQuart, place, rgb, rnd, setSeed, sq, textEl, wpx,
-  type El, type G, type Px,
+  type El, type G, type Px, tr,
 } from "../core";
 import type { StoryDef } from "../story";
 import type { View } from "../view";
@@ -42,7 +42,7 @@ function screen(v: View, img: CanvasImageSource) {
   const at = (el: El, t: number, fade = false): Item => ({ el, at: t, fade, extra: [], done: 0 });
   const yr = place(fit(String(v.year), full, LIME), { cx: W / 2, top: HEAD + 28 + 22 });
   const wr = place(textEl("Wrapped", 40, 0, CREAM), { cx: W / 2, top: yr.bottom + 20 });
-  const ln = place(textEl("Your year in code", 16, 0, MUTED, { spacing: 1 }), { cx: W / 2, top: wr.bottom + 22 });
+  const ln = place(textEl(tr("Your year in code", "Seu ano em código"), 16, 0, MUTED, { spacing: 1 }), { cx: W / 2, top: wr.bottom + 22 });
   return [at(yr, 0), at(wr, 0.22), at(ln, 0.4, true), at(face, 0.3), at(who, 0.36)];
 }
 
@@ -160,7 +160,7 @@ export const opening: StoryDef = {
     const city = horizon(ctx.v.months);
     // "Tap to start", centred on the street, blinking once the screen is built.
     const tap = document.createElement("p");
-    tap.textContent = "Tap to start";
+    tap.textContent = tr("Tap to start", "Toque para começar");
     Object.assign(tap.style, {
       position: "absolute", left: "0", right: "0", bottom: "17px", margin: "0", textAlign: "center",
       fontSize: "11px", letterSpacing: ".2em", color: CREAM, opacity: "0", zIndex: "2", pointerEvents: "none",

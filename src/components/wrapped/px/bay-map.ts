@@ -1,4 +1,4 @@
-import { PX, mix, type G } from "./core";
+import { PX, mix, tr, type G } from "./core";
 
 // The city's Bay Area map, baked small for the Address card (public/wrapped/bay-map.json):
 // the land mask (bits), major roads, parks, and which land each spot is on.
@@ -27,7 +27,7 @@ export function loadBayMap(): Promise<BayMap> {
 
 // South edge of San Francisco county (lat 37.708), in metres south of downtown.
 const SF_SOUTH_Z = 9618;
-const REGION = ["The Bay", "", "The East Bay", "Marin", "Treasure Island", "Angel Island", "The Bay"];
+const REGION = () => [tr("The Bay", "A Baía"), "", tr("The East Bay", "East Bay"), "Marin", "Treasure Island", "Angel Island", tr("The Bay", "A Baía")];
 
 /** Where a lot is, in words. */
 export function placeName(m: BayMap, lot: { x: number; z: number; downtown: boolean }): string {
@@ -36,8 +36,8 @@ export function placeName(m: BayMap, lot: { x: number; z: number; downtown: bool
   const i = Math.floor(((lot.x - x0) / (x1 - x0)) * r);
   const j = Math.floor(((lot.z - z0) / (z1 - z0)) * r);
   const code = i >= 0 && j >= 0 && i < r && j < r ? Number(m.regions.codes[j * r + i]) : 0;
-  if (code === 1) return lot.downtown ? "Downtown SF" : lot.z < SF_SOUTH_Z ? "San Francisco" : "The Peninsula";
-  return REGION[code] || "The Bay";
+  if (code === 1) return lot.downtown ? tr("Downtown SF", "Centro de SF") : lot.z < SF_SOUTH_Z ? tr("San Francisco", "São Francisco") : tr("The Peninsula", "A Península");
+  return REGION()[code] || tr("The Bay", "A Baía");
 }
 
 const isLand = (m: BayMap, x: number, z: number) => {

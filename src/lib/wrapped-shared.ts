@@ -45,7 +45,7 @@ export interface WrappedData {
 /** The dev's place in Git City (not cached with the GitHub data: it changes on login). */
 export interface WrappedCity {
   /** Order in which they first logged in (#1 = first). Null until they log in. */
-  resident: { no: number; since: string } | null;
+  resident: { no: number; since: string } | null; // since = ISO time the dev first logged in
   /** Their building's lot, in city units (metres from downtown SF). */
   lot: { x: number; z: number; downtown: boolean } | null;
 }

@@ -1,6 +1,6 @@
 import {
   BORDER, CREAM, GROUND, LIME, LV, MARGIN, MONTH_SHORT, MUTED, PX, W,
-  clamp, cityLayout, drawCity, easeIO, fadeText, fitSize, label, place, textEl, wpx, type El,
+  clamp, cityLayout, drawCity, easeIO, fadeText, fitSize, label, place, textEl, wpx, type El, tr,
 } from "../core";
 import type { StoryDef } from "../story";
 import { dayLabel } from "../view";
@@ -33,8 +33,8 @@ export const streak: StoryDef = {
     const yearLen = Date.UTC(v.year + 1, 0, 1) / 864e5 - Date.UTC(v.year, 0, 1) / 864e5;
     const dayName = (doy: number) => dayLabel(v.year, doy);
 
-    const q1 = label("How many days", 20, CREAM, { top: 96 });
-    const q2 = label("in a row?", 20, CREAM, { top: q1.bottom + 16 });
+    const q1 = label(tr("How many days", "Quantos dias"), 20, CREAM, { top: 96 });
+    const q2 = label(tr("in a row?", "seguidos?"), 20, CREAM, { top: q1.bottom + 16 });
     // The slider suits the streak: room above it, never past the year.
     const base = N < 15 ? 30 : N < 45 ? 60 : 120;
     const MAXD = Math.max(N, Math.min(yearLen, Math.max(base, Math.ceil((N * 1.3) / 10) * 10)));
@@ -51,7 +51,7 @@ export const streak: StoryDef = {
     inp.max = String(MAXD);
     inp.value = String(start0);
     const lock = document.createElement("button");
-    lock.textContent = "Lock it";
+    lock.textContent = tr("Lock it", "Cravar");
     box.append(val, inp, lock);
     host.appendChild(box);
     inp.oninput = () => {
@@ -87,7 +87,7 @@ export const streak: StoryDef = {
       if (!e) dates.set(d, (e = label(dayName(d), 12, MUTED, { top: numProbe.bottom + 14 })));
       return e;
     };
-    const unit = label(N === 1 ? "day in a row" : "days in a row", 16, CREAM, { top: numProbe.bottom + 14 });
+    const unit = label(N === 1 ? tr("day in a row", "dia seguido") : tr("days in a row", "dias seguidos"), 16, CREAM, { top: numProbe.bottom + 14 });
 
     // The graph: one column per week (Sunday on top), the streak's days plus the day it broke.
     const wd0 = new Date(Date.UTC(v.year, 0, 1 + start)).getUTCDay();
@@ -114,7 +114,7 @@ export const streak: StoryDef = {
     const sl = textEl(ms.length > 1 ? `${MONTH_SHORT[m0]} – ${MONTH_SHORT[m1]}` : MONTH_SHORT[m0], 12, 0, CREAM);
     const slw = wpx(sl);
     const streetLabel = place(sl, { cx: Math.min(W - MARGIN - slw / 2, Math.max(MARGIN + slw / 2, (b0.x + b1.x + b1.w) / 2)), top: GROUND + 16 });
-    const ended = running ? null : label(`It ended on ${dayName(start + N)}.`, 12, MUTED, { top: TRACK.y + 70 });
+    const ended = running ? null : label(tr(`It ended on ${dayName(start + N)}.`, `Acabou em ${dayName(start + N)}.`), 12, MUTED, { top: TRACK.y + 70 });
     let you: El | null = null;
     let verdictEl: El | null = null;
     const RUN = 3.2, T0 = 0.6;
@@ -189,7 +189,7 @@ export const streak: StoryDef = {
         g.fillStyle = pop ? LIME : since >= 0 ? MUTED : CREAM;
         g.fillRect((xOf(guess) - 1) * S, (TRACK.y + 1.5 - mh / 2) * S, 3 * S, mh * S);
         if (!you) {
-          const ye = textEl(`You: ${guess}`, 12, 0, CREAM);
+          const ye = textEl(tr(`You: ${guess}`, `Você: ${guess}`), 12, 0, CREAM);
           const yw = wpx(ye);
           you = place(ye, { cx: Math.min(W - MARGIN - yw / 2, Math.max(MARGIN + yw / 2, xOf(guess))), top: TRACK.y + 20 });
         }
@@ -198,7 +198,7 @@ export const streak: StoryDef = {
         g.globalAlpha = 1;
         if (done) {
           fadeText(g, unit, t, tDone + 0.1);
-          const verdict = guess === N ? "Spot on." : guess < N ? `${N - guess} more than you thought.` : `${guess - N} less than you thought.`;
+          const verdict = guess === N ? tr("Spot on.", "Na mosca.") : guess < N ? tr(`${N - guess} more than you thought.`, `${N - guess} a mais do que você achou.`) : tr(`${guess - N} less than you thought.`, `${guess - N} a menos do que você achou.`);
           if (!verdictEl) verdictEl = fitLabel(verdict, [16, 12], CREAM, { top: TRACK.y + 46 });
           fadeText(g, verdictEl, t, tDone + 0.4);
           if (ended) fadeText(g, ended, t, tDone + 1.3);

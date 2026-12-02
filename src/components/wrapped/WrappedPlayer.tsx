@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { WrappedCity, WrappedData } from "@/lib/wrapped-shared";
-import { H, PX, W, fontReady, loadAvatar } from "./px/core";
+import { H, PX, W, fontReady, loadAvatar, setLang, tr, type WLang } from "./px/core";
 import { makeView } from "./px/view";
 import { cardsFor, renderCard, ACCENTS } from "./px/cards";
 import type { Motion, StoryDef } from "./px/story";
@@ -17,11 +17,13 @@ import "./px/wpx.css";
 
 const HOLD_MS = 220;
 
-export default function WrappedPlayer({ data, city: initialCity }: { data: WrappedData; city: WrappedCity }) {
+export default function WrappedPlayer({ data, city: initialCity, lang }: { data: WrappedData; city: WrappedCity; lang: WLang }) {
+  // The engine reads one global language; set it before any view or story is made.
+  setLang(lang);
   const [city, setCity] = useState(initialCity);
   // Stories read the data as it was on load (a late lot must not restart them); the picker gets the latest.
-  const v = useMemo(() => makeView(data, initialCity), [data, initialCity]);
-  const vShare = useMemo(() => makeView(data, city), [data, city]);
+  const v = useMemo(() => makeView(data, initialCity), [data, initialCity, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const vShare = useMemo(() => makeView(data, city), [data, city, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const stories = useMemo<StoryDef[]>(() => [...STORIES_A, ...STORIES_B].filter((s) => !s.when || s.when(v)), [v]);
   // The share step (card picker) comes after the last story.
   const SHARE = stories.length;
@@ -153,7 +155,7 @@ export default function WrappedPlayer({ data, city: initialCity }: { data: Wrapp
     <main className="flex min-h-[100dvh] items-center justify-center bg-[#0d0d0f] sm:bg-[#060607]">
       <button
         onClick={() => go(i - 1)}
-        aria-label="Previous"
+        aria-label={tr("Previous", "Anterior")}
         disabled={i === 0}
         className="mr-5 hidden h-11 w-11 items-center justify-center border-[3px] border-border font-pixel text-cream hover:border-cream disabled:opacity-0 sm:flex"
       >
@@ -176,14 +178,14 @@ export default function WrappedPlayer({ data, city: initialCity }: { data: Wrapp
               <i key={id} style={{ flex: 1, height: 3, background: n <= i ? "#e8dcc8" : "#2a2a30" }} />
             ))}
           </div>
-          {!img && <p className="absolute inset-x-0 text-center text-[12px] text-[#8c8c9c]" style={{ top: 300 }}>Unwrapping...</p>}
+          {!img && <p className="absolute inset-x-0 text-center text-[12px] text-[#8c8c9c]" style={{ top: 300 }}>{tr("Unwrapping...", "Abrindo...")}</p>}
           {i >= SHARE && img && <CardPicker v={vShare} img={img} onBack={() => go(SHARE - 1)} />}
         </div>
       </div>
       <div className="ml-5 hidden flex-col items-center gap-3 sm:flex">
         <button
           onClick={() => go(i + 1)}
-          aria-label="Next"
+          aria-label={tr("Next", "Próximo")}
           disabled={i >= SHARE}
           className="flex h-11 w-11 items-center justify-center border-[3px] border-border font-pixel text-cream hover:border-cream disabled:opacity-0"
         >
@@ -191,7 +193,7 @@ export default function WrappedPlayer({ data, city: initialCity }: { data: Wrapp
         </button>
       </div>
       <Link href="/wrapped" className="sr-only">
-        Make your own Git City Wrapped
+        {tr("Make your own Git City Wrapped", "Faça o seu Git City Wrapped")}
       </Link>
     </main>
   );

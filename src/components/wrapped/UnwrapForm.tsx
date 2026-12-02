@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { normalizeLogin, WRAPPED_YEAR } from "@/lib/wrapped-shared";
 
-export default function UnwrapForm() {
+export default function UnwrapForm({ lang = "en" }: { lang?: "en" | "pt" }) {
+  const t = (en: string, pt: string) => (lang === "pt" ? pt : en);
   const router = useRouter();
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -13,7 +14,7 @@ export default function UnwrapForm() {
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const login = normalizeLogin(value);
-    if (!login) return setError("That isn't a GitHub username.");
+    if (!login) return setError(t("That isn't a GitHub username.", "Isso não é um usuário do GitHub."));
     setError(null);
     setBusy(true);
     router.push(`/wrapped/${login}`);
@@ -25,15 +26,15 @@ export default function UnwrapForm() {
         <input
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="@github-username"
-          aria-label="GitHub username"
+          placeholder={t("@github-username", "@usuario-do-github")}
+          aria-label={t("GitHub username", "Usuário do GitHub")}
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
           className="min-w-0 flex-1 border-[3px] border-border bg-bg-raised px-4 py-3 text-base text-cream normal-case placeholder:text-dim focus:border-cream focus:outline-none"
         />
         <button type="submit" disabled={busy} className="shrink-0 bg-lime px-4 text-sm sm:px-5 text-bg transition-colors hover:bg-cream disabled:opacity-60">
-          {busy ? "…" : <>Unwrap<span className="hidden sm:inline"> {WRAPPED_YEAR}</span></>}
+          {busy ? "…" : <>{t("Unwrap", "Abrir")}<span className="hidden sm:inline"> {WRAPPED_YEAR}</span></>}
         </button>
       </div>
       {error && <p className="text-left text-xs text-red-400 normal-case">{error}</p>}

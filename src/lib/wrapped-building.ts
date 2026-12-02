@@ -79,8 +79,6 @@ export async function getWrappedProof(year: number): Promise<WrappedProof | null
 
 // ─── The dev's place in the city (migration 196 for the resident number) ───
 
-const SINCE = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-
 export async function getWrappedCity(login: string): Promise<WrappedCity> {
   const sb = getSupabaseAdmin();
   const byLogin = (cols: string) => sb.from("developers").select(cols).eq("github_login", login.toLowerCase()).maybeSingle();
@@ -91,7 +89,7 @@ export async function getWrappedCity(login: string): Promise<WrappedCity> {
   if (!data) return { resident: null, lot: null };
   const lot = await getCityLot(sb, data.id);
   return {
-    resident: data.resident_no && data.claimed_at ? { no: data.resident_no, since: SINCE.format(new Date(data.claimed_at)) } : null,
+    resident: data.resident_no && data.claimed_at ? { no: data.resident_no, since: data.claimed_at } : null,
     lot: lot ? { x: lot.x, z: lot.z, downtown: lot.downtown } : null,
   };
 }

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ACCENTS, FORMATS, cardsFor, renderCard, type FormatId } from "./px/cards";
 import { loadBayMap, type BayMap } from "./px/bay-map";
 import type { View } from "./px/view";
+import { fmt, tr } from "./px/core";
 import { shareTargets, CopyButton } from "./ShareSheet";
 
 // Share: pick a card, a colour and where it goes (Stories 9:16 or Feed/X/LinkedIn 4:5),
@@ -17,7 +18,10 @@ const EXPORT_SCALE = 3; // 1080x1920 stories, 1200x1500 posts
 export const WRAPPED_HOME = "https://thegitcity.com/wrapped";
 
 export function shareLine(v: View) {
-  return `My ${v.year} in code: ${v.total.toLocaleString("en-US")} contributions. Make your Git City Wrapped:`;
+  return tr(
+    `My ${v.year} in code: ${fmt(v.total)} contributions. Make your Git City Wrapped:`,
+    `Meu ${v.year} em código: ${fmt(v.total)} contribuições. Faça o seu Git City Wrapped:`,
+  );
 }
 
 function toBlob(c: HTMLCanvasElement): Promise<Blob> {
@@ -123,7 +127,7 @@ export default function CardPicker({ v, img, onBack }: { v: View; img: HTMLImage
           </button>
         ))}
       </div>
-      <button onClick={onBack} aria-label="Back to the stories" className="absolute !border-0 !bg-transparent !p-0 text-[#8c8c9c]" style={{ top: 34, left: 10, fontSize: 14 }}>
+      <button onClick={onBack} aria-label={tr("Back to the stories", "Voltar aos stories")} className="absolute !border-0 !bg-transparent !p-0 text-[#8c8c9c]" style={{ top: 34, left: 10, fontSize: 14 }}>
         &larr;
       </button>
 
@@ -167,7 +171,7 @@ export default function CardPicker({ v, img, onBack }: { v: View; img: HTMLImage
         {ACCENTS.map(([n, c], i) => (
           <button
             key={n}
-            aria-label={`${n} colour`}
+            aria-label={tr(`${n} colour`, `Cor ${n}`)}
             onClick={() => setAi(i)}
             style={{ width: 22, height: 22, padding: 0, background: c, borderColor: i === ai ? "#e8dcc8" : "transparent" }}
           />
@@ -175,17 +179,17 @@ export default function CardPicker({ v, img, onBack }: { v: View; img: HTMLImage
       </div>
       <div className="share on">
         <button className="main" onClick={share} disabled={busy}>
-          {busy ? "..." : "Share"}
+          {busy ? "..." : tr("Share", "Compartilhar")}
         </button>
         <button className="alt" onClick={save}>
-          Save
+          {tr("Save", "Salvar")}
         </button>
       </div>
 
       {sheet && (
         <div className="absolute inset-0 z-30 flex items-end bg-[#0d0d0fcc]" onClick={() => setSheet(false)}>
           <div className="w-full space-y-4 border-t-[3px] border-[#2a2a30] bg-[#0d0d0f] p-5" onClick={stop}>
-            <p className="text-[12px] normal-case leading-relaxed text-[#8c8c9c]">The image is saved. Post it with your link:</p>
+            <p className="text-[12px] normal-case leading-relaxed text-[#8c8c9c]">{tr("The image is saved. Post it with your link:", "A imagem foi salva. Poste com o seu link:")}</p>
             <div className="grid grid-cols-3 gap-2">
               {shareTargets(WRAPPED_HOME, shareLine(v)).map((s) => (
                 <a key={s.name} href={s.href} target="_blank" rel="noopener noreferrer" className="border-[3px] border-[#2a2a30] py-2 text-center text-[11px] text-[#e8dcc8] hover:border-[#e8dcc8]">
@@ -193,7 +197,7 @@ export default function CardPicker({ v, img, onBack }: { v: View; img: HTMLImage
                 </a>
               ))}
             </div>
-            <CopyButton value={WRAPPED_HOME} label="Copy link" className="w-full !border-[#c8e64a] !bg-[#c8e64a] py-3 text-[12px] !text-[#0d0d0f]" />
+            <CopyButton value={WRAPPED_HOME} label={tr("Copy link", "Copiar link")} doneLabel={tr("Copied", "Copiado")} className="w-full !border-[#c8e64a] !bg-[#c8e64a] py-3 text-[12px] !text-[#0d0d0f]" />
           </div>
         </div>
       )}

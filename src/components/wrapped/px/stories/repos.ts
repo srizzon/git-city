@@ -1,6 +1,6 @@
 import {
   BORDER, BODY, CREAM, DIM, LIME, MARGIN, MUTED, PX, RAISED, W,
-  clamp, easeIO, fmt, label, place, rnd, setSeed, textEl, wpx, type El, type G, type Win,
+  clamp, easeIO, fmt, label, place, rnd, setSeed, textEl, wpx, type El, type G, type Win, tr,
 } from "../core";
 import type { StoryDef } from "../story";
 import { fitLabel } from "./helpers-a";
@@ -122,8 +122,8 @@ export const repos: StoryDef = {
     const list = streetOf(rs), n = list.length, last = list[n - 1];
     const ROOM = W - 2 * MARGIN;
     // Captions: "98% of your commits" / "went into git-city" (the name drops to its own lines when long).
-    const c1 = fitLabel(n === 1 ? "All your commits" : `${v.topRepoShare}% of your commits`, [16, 12], CREAM, { top: 96 });
-    const into = textEl("went into ", 16, 0, MUTED, { spacing: 1 });
+    const c1 = fitLabel(n === 1 ? tr("All your commits", "Todos os seus commits") : tr(`${v.topRepoShare}% of your commits`, `${v.topRepoShare}% dos seus commits`), [16, 12], CREAM, { top: 96 });
+    const into = textEl(tr("went into ", "foram para "), 16, 0, MUTED, { spacing: 1 });
     const nm = textEl(rs[0].name, 16, 0, LIME, { spacing: 1 });
     const SP = 10; // the word space (the trailing one isn't drawn)
     let caps: El[];
@@ -131,7 +131,7 @@ export const repos: StoryDef = {
       const x0 = (W - wpx(into) - SP - wpx(nm)) / 2;
       caps = [c1, place(into, { left: x0, top: c1.bottom + 10 }), place(nm, { left: x0 + wpx(into) + SP, top: c1.bottom + 10 })];
     } else {
-      const c2 = label("went into", 16, MUTED, { top: c1.bottom + 10 });
+      const c2 = label(tr("went into", "foram para"), 16, MUTED, { top: c1.bottom + 10 });
       let top = c2.bottom + 10;
       const n3 = nameLines(rs[0].name, ROOM, 12, 1).map((l) => {
         const p = label(l, 12, LIME, { top });
@@ -151,7 +151,7 @@ export const repos: StoryDef = {
     const close = n > 1 && rs[0].n < rs[1].n * 1.5;
     const prev = n > 1 ? list[n - 2] : last;
     const gap = rs[0].n - (rs[1]?.n ?? 0);
-    const diff = place(textEl(gap > 0 ? `+${fmt(gap)}` : "tied", 12, 0, LIME), { left: last.x + last.w + 12, cy: BASE - prev.h });
+    const diff = place(textEl(gap > 0 ? `+${fmt(gap)}` : tr("tied", "empate"), 12, 0, LIME), { left: last.x + last.w + 12, cy: BASE - prev.h });
 
     return {
       draw(g, t) {
