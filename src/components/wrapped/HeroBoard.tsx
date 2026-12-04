@@ -80,19 +80,21 @@ export default function HeroBoard({ lang, rows }: { lang: Lang; rows: HeroRow[] 
         .hb-bar { transform-origin: left; animation: hb-bar 600ms cubic-bezier(0.23,1,0.32,1) both }
         @media (prefers-reduced-motion: reduce) { .hb-row, .hb-bar { animation: none } }
       `}</style>
-      <div className="min-w-0 md:pt-24">
+      <div className="min-w-0 md:self-center">
         <p className="text-sm text-lime">Git City Wrapped {WRAPPED_YEAR}</p>
-        <h1 className="mt-6 text-[40px] leading-[0.95] text-cream sm:text-6xl lg:text-7xl">
-          {rival ? t(`Did you code more than ${rival.name}?`, `Você codou mais que ${rival.name}?`) : t(`Your ${WRAPPED_YEAR} in code`, `Seu ${WRAPPED_YEAR} em código`)}
+        <h1 className="mt-5 text-[40px] leading-[0.95] text-cream sm:text-6xl lg:text-7xl">
+          {rival ? (
+            <>
+              {t("Did you code more than ", "Você codou mais que ")}
+              <span className="text-lime">{rival.name}</span>?
+            </>
+          ) : (
+            t(`Your ${WRAPPED_YEAR} in code`, `Seu ${WRAPPED_YEAR} em código`)
+          )}
         </h1>
-        {rival && (
-          <p className="mt-6 max-w-md text-base leading-relaxed text-cream normal-case sm:text-lg">
-            {t(
-              `${rival.name} made ${fmt(rival.n)} contributions on GitHub in ${WRAPPED_YEAR}. Type your username and find your place.`,
-              `${rival.name} fez ${fmt(rival.n)} contribuições no GitHub em ${WRAPPED_YEAR}. Digite seu usuário e veja onde você fica.`,
-            )}
-          </p>
-        )}
+        <p className="mt-6 max-w-sm text-base leading-relaxed text-warm normal-case sm:text-lg">
+          {t("Your year on GitHub, told in stories you can share.", "Seu ano no GitHub contado em stories pra você compartilhar.")}
+        </p>
       </div>
       <div className="min-w-0 space-y-2">
         <YouRow lang={lang} />
@@ -108,8 +110,8 @@ export default function HeroBoard({ lang, rows }: { lang: Lang; rows: HeroRow[] 
             <img src={r.avatar} alt="" width={36} height={36} className="h-9 w-9 shrink-0" />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-3">
-                <p className="truncate text-sm text-cream">{r.name}</p>
-                <p className="shrink-0 text-sm text-cream tabular-nums">{fmt(r.n)}</p>
+                <p className={`truncate text-sm ${r.login === rival?.login ? "text-lime" : "text-cream"}`}>{r.name}</p>
+                <p className={`shrink-0 text-sm tabular-nums ${r.login === rival?.login ? "text-lime" : "text-cream"}`}>{fmt(r.n)}</p>
               </div>
               <div className="mt-1.5 h-1.5 bg-bg-raised">
                 <div className="hb-bar h-full bg-lime" style={{ width: `${(r.n / max) * 100}%`, animationDelay: `${200 + i * 45}ms` }} />
