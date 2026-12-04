@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { normalizeLogin } from "@/lib/wrapped-shared";
 import { getMe, setMe } from "@/lib/wrapped-me";
 import { GROUPS, type FamousEntry, type Group } from "@/lib/wrapped-famous-shared";
-import { ACCENTS, FORMATS, cardsFor, renderCard, type Card } from "./px/cards";
+import { ACCENTS, FORMATS, renderCard, type Card } from "./px/cards";
+import { playlist } from "./px/stories/index-c";
 import { fontReady, loadAvatar, setLang, tr, type WLang } from "./px/core";
 import { loadBayMap, type BayMap } from "./px/bay-map";
 import { makeView, type View } from "./px/view";
@@ -20,7 +21,25 @@ interface Dev {
   e: FamousEntry;
   v: View;
   bio: string;
+  shots: Shot[];
 }
+
+interface Shot {
+  story: string;
+  card: Card;
+}
+
+/** The share cards this dev gets: each shareable story's first, in the Wrapped's order. */
+function shotsFor(v: View): Shot[] {
+  // Some cards start loading avatars as they're made: browser only.
+  if (typeof window === "undefined") return [];
+  return playlist((st) => !!st.cards && (!st.when || st.when(v)) && (!st.shareIf || st.shareIf(v)))
+    .map((st) => ({ story: st.id, card: st.cards!(v)[0] }))
+    .filter((x): x is Shot => !!x.card);
+}
+
+/** Where the dev's tile and sheet open: the first of their picked stories they have. */
+const pickAt = (shots: Shot[], picks: string[]) => Math.max(0, shots.findIndex((x) => x.story === picks.find((p) => shots.some((y) => y.story === p))));
 
 function useMap(needed: boolean) {
   const [map, setMap] = useState<BayMap | null>(null);
@@ -33,7 +52,10 @@ function useMap(needed: boolean) {
 export default function FamousDevs({ entries, lang }: { entries: FamousEntry[]; lang: WLang }) {
   setLang(lang);
   const devs = useMemo<Dev[]>(
-    () => entries.map((e) => ({ e, v: makeView(e.data, e.city), bio: e.famous.bio[lang] })),
+    () => entries.map((e) => {
+        const v = makeView(e.data, e.city, e.story, e.game);
+        return { e, v, bio: e.famous.bio[lang], shots: shotsFor(v) };
+      }),
     [entries, lang],
   );
   const map = useMap(devs.some((d) => d.v.lot));
@@ -57,12 +79,12 @@ export default function FamousDevs({ entries, lang }: { entries: FamousEntry[]; 
         const key = `${lang}:${d.e.data.login}:${accentAt(i)}:${map ? 1 : 0}`;
         if (!live) return;
         if (drawnKeys.current.has(key)) continue;
-        const all = cardsFor(d.v, !!map);
-        const card = d.e.famous.cards.map((id) => all.find((c) => c.id === id)).find(Boolean) ?? all[0];
-        const img = await loadAvatar(d.e.data.avatarUrl);
+        const shot = d.shots[pickAt(d.shots, d.e.famous.cards)];
+        if (!shot) continue;
+        const [img] = await Promise.all([loadAvatar(d.e.data.avatarUrl), shot.card.ready]);
         if (!live) return;
         setLang(lang);
-        const src = renderCard(card, { v: d.v, img, acc: ACCENTS[accentAt(i)][1], map }, "post", 2).toDataURL();
+        const src = renderCard(shot.card, { v: d.v, img, acc: ACCENTS[accentAt(i)][1], map }, "post", 2).toDataURL();
         drawnKeys.current.add(key);
         setThumbs((t) => ({ ...t, [key]: src }));
       }
@@ -142,8 +164,8 @@ export default function FamousDevs({ entries, lang }: { entries: FamousEntry[]; 
 function DevSheet({ dev, accent, map, lang, onClose }: { dev: Dev; accent: number; map: BayMap | null; lang: WLang; onClose: () => void }) {
   const router = useRouter();
   const { e, v } = dev;
-  const cards = useMemo<Card[]>(() => cardsFor(v, !!map), [v, map]);
-  const [at, setAt] = useState(Math.max(0, cards.findIndex((c) => c.id === e.famous.cards[0])));
+  const cards = useMemo<Card[]>(() => dev.shots.map((x) => x.card), [dev.shots]);
+  const [at, setAt] = useState(() => pickAt(dev.shots, e.famous.cards));
   const [srcs, setSrcs] = useState<string[]>([]);
   const [you, setYou] = useState("");
   // Saved once the visitor unwrapped theirs; without it they unwrap first and compare at the end.
@@ -152,7 +174,9 @@ function DevSheet({ dev, accent, map, lang, onClose }: { dev: Dev; accent: numbe
 
   useEffect(() => {
     let live = true;
-    loadAvatar(e.data.avatarUrl).then((img) => {
+    Promise.all(cards.map((c) => c.ready))
+      .then(() => loadAvatar(e.data.avatarUrl))
+      .then((img) => {
       if (!live) return;
       setLang(lang);
       setSrcs(cards.map((c, i) => renderCard(c, { v, img, acc: ACCENTS[(accent + i) % ACCENTS.length][1], map }, "post", 2).toDataURL()));
