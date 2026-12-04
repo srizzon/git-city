@@ -42,7 +42,7 @@ function shotsFor(v: View): Shot[] {
 const FALLBACK = ["streak", "language", "place", "hit", "vibe", "repos-1", "growth", "dev-card", "total"];
 
 /** Where the dev's tile and sheet open: the first of their picks they have, skipping the stories
- * the tiles right before it already show, so a row never repeats a card. */
+ * the tiles right before it already show. */
 function pickAt(shots: Shot[], picks: string[], avoid: string[] = []): number {
   const order = [...picks, ...FALLBACK].filter((p) => shots.some((x) => x.story === p));
   const story = order.find((p) => !avoid.includes(p)) ?? order[0];
@@ -81,11 +81,13 @@ export default function FamousDevs({ entries, lang }: { entries: FamousEntry[]; 
     };
     return [...devs].sort((a, b) => rank(a) - rank(b));
   }, [devs, group]);
-  // Each tile's card, chosen along the row so neighbours never show the same story.
+  // Each tile's card, chosen along the row so the same story doesn't show twice close together.
   const tileAt = useMemo(() => {
     const out: number[] = [];
     shown.forEach((d, i) => {
-      const avoid = out.slice(Math.max(0, i - 2), i).map((at, k) => shown[Math.max(0, i - 2) + k].shots[at]?.story ?? "");
+      // No story twice in any 8 tiles in a row (two screens on desktop).
+      const from = Math.max(0, i - 7);
+      const avoid = out.slice(from, i).map((at, k) => shown[from + k].shots[at]?.story ?? "");
       out.push(pickAt(d.shots, d.e.famous.cards, avoid));
     });
     return out;
