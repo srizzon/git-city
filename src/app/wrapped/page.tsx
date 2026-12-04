@@ -38,7 +38,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: t.title,
     description: t.description,
     alternates: { canonical: "/wrapped" },
-    openGraph: { title: t.title, description: t.description, images: [{ url: "/api/wrapped/antfu/card?style=og", width: 1200, height: 630 }] },
+    openGraph: { title: t.title, description: t.description },
     twitter: { card: "summary_large_image", title: t.title, description: t.description, site: "@samuelrizzondev" },
   };
 }
