@@ -36,8 +36,9 @@ interface RepoRef {
   name: string;
   nameWithOwner: string;
   isPrivate: boolean;
-  owner: { login: string };
+  owner: { login: string; avatarUrl?: string };
 }
+type Person = { login: string; avatarUrl: string };
 interface Q1 {
   user: {
     id: string;
@@ -49,13 +50,14 @@ interface Q1 {
       repositoryContributions: { nodes: { repository: RepoRef & { isFork: boolean; createdAt: string; pushedAt: string | null; stargazerCount: number; forkCount: number } }[] };
       pullRequestContributionsByRepository: {
         repository: RepoRef & { stargazerCount: number };
-        contributions: { nodes: { occurredAt: string; pullRequest: { title: string; merged: boolean; mergedBy: { login: string; avatarUrl: string } | null } }[] };
+        contributions: { nodes: { occurredAt: string; pullRequest: { title: string; merged: boolean; mergedBy: { login: string; avatarUrl: string } | null; reviews: { nodes: ({ author: Person | null } | null)[] } } }[] };
       }[];
       commitContributionsByRepository: {
         contributions: { totalCount: number };
+        days: { nodes: { occurredAt: string; commitCount: number }[] };
         first: { nodes: { occurredAt: string }[] };
         last: { nodes: { occurredAt: string }[] };
-        repository: RepoRef & { cl: { id: string } | null; ag: { id: string } | null; cr: { id: string } | null };
+        repository: RepoRef & { stargazerCount: number; cl: { id: string } | null; ag: { id: string } | null; cr: { id: string } | null };
       }[];
     };
   } | null;
@@ -88,17 +90,18 @@ export async function fetchWrappedStory(login: string, year: number, token: stri
             nodes { repository { name nameWithOwner isPrivate isFork owner { login } createdAt pushedAt stargazerCount forkCount } }
           }
           pullRequestContributionsByRepository(maxRepositories: 25) {
-            repository { name nameWithOwner isPrivate owner { login } stargazerCount }
+            repository { name nameWithOwner isPrivate owner { login avatarUrl(size: 120) } stargazerCount }
             contributions(first: 20, orderBy: { direction: ASC }) {
-              nodes { occurredAt pullRequest { title merged mergedBy { login avatarUrl(size: 200) } } }
+              nodes { occurredAt pullRequest { title merged mergedBy { login avatarUrl(size: 200) } reviews(first: 6) { nodes { author { login avatarUrl(size: 120) } } } } }
             }
           }
           commitContributionsByRepository(maxRepositories: 25) {
             contributions { totalCount }
+            days: contributions(first: 100, orderBy: { field: OCCURRED_AT, direction: DESC }) { nodes { occurredAt commitCount } }
             first: contributions(first: 1, orderBy: { field: OCCURRED_AT, direction: ASC }) { nodes { occurredAt } }
             last: contributions(first: 1, orderBy: { field: OCCURRED_AT, direction: DESC }) { nodes { occurredAt } }
             repository {
-              name nameWithOwner isPrivate owner { login }
+              name nameWithOwner isPrivate owner { login avatarUrl(size: 120) } stargazerCount
               cl: object(expression: "HEAD:CLAUDE.md") { id }
               ag: object(expression: "HEAD:AGENTS.md") { id }
               cr: object(expression: "HEAD:.cursorrules") { id }
@@ -113,6 +116,7 @@ export async function fetchWrappedStory(login: string, year: number, token: stri
   if (!u) throw new Error("No GitHub user");
   const me = u.login.toLowerCase();
   const c = u.c;
+  const yearsP = fetchYears(login, +u.createdAt.slice(0, 4), year, token);
 
   // Repos born this year (public, not forks), oldest first.
   const now = Date.now();
@@ -145,6 +149,80 @@ export async function fetchWrappedStory(login: string, year: number, token: stri
       at: hit.occurredAt,
     };
   }
+
+  // Public repos owned by someone else that got the dev's commits or PRs this year, biggest first.
+  const away = new Map<string, NonNullable<WrappedStory["outside"]>["repos"][number]>();
+  const awayOf = (r: RepoRef & { stargazerCount: number }) => {
+    if (r.isPrivate || r.owner.login.toLowerCase() === me) return null;
+    let o = away.get(r.nameWithOwner);
+    if (!o) away.set(r.nameWithOwner, (o = { repo: r.nameWithOwner, name: r.name, owner: r.owner.login, ownerAvatar: r.owner.avatarUrl ?? `https://github.com/${r.owner.login}.png`, stars: r.stargazerCount, commits: 0, prs: 0 }));
+    return o;
+  };
+  for (const r of c.commitContributionsByRepository) {
+    const o = r?.repository ? awayOf(r.repository) : null;
+    if (o) o.commits += r.contributions.totalCount;
+  }
+  for (const p of c.pullRequestContributionsByRepository) {
+    const o = p?.repository ? awayOf(p.repository) : null;
+    if (o) o.prs += p.contributions.nodes.length;
+  }
+  const outside = away.size ? { n: away.size, repos: [...away.values()].sort((a, b) => b.stars - a.stars).slice(0, 12) } : null;
+
+  // The crew: people who reviewed or merged the dev's PRs. One point per PR; bots out; most first.
+  const crewMap = new Map<string, { login: string; avatarUrl: string; n: number }>();
+  const meet = (p: Person | null | undefined) => {
+    if (!p?.login) return;
+    const l = p.login.toLowerCase();
+    if (l === me || /\[bot\]$|bot$|^copilot|^(github-actions|dependabot|renovate|vercel|netlify|coderabbitai|ghost)$/.test(l)) return;
+    const o = crewMap.get(l) ?? { login: p.login, avatarUrl: p.avatarUrl, n: 0 };
+    o.n++;
+    crewMap.set(l, o);
+  };
+  for (const p of c.pullRequestContributionsByRepository)
+    for (const n of p?.contributions.nodes ?? []) {
+      if (!n?.pullRequest) continue;
+      const seen = new Set<string>();
+      for (const who of [n.pullRequest.mergedBy, ...(n.pullRequest.reviews?.nodes ?? []).map((r) => r?.author)]) {
+        const l = who?.login.toLowerCase();
+        if (!l || seen.has(l)) continue;
+        seen.add(l);
+        meet(who);
+      }
+    }
+  const crewAll = [...crewMap.values()].sort((a, b) => b.n - a.n);
+  const crew = crewAll.length ? { n: crewAll.length, people: crewAll.slice(0, 12) } : null;
+
+  // The month each top repo led: commits per repo per month from the daily rows. GitHub gives at most
+  // 100 days per repo, newest first, so a busier repo is only known from its 100th day on; a month
+  // counts only when every repo is fully known in it, so a lead is never a gap in the data.
+  const byRepo = c.commitContributionsByRepository.filter((r) => r?.repository);
+  let knownFrom = from;
+  const perMonth = byRepo.map((r) => {
+    const m = new Array(12).fill(0);
+    for (const d of r.days.nodes) if (d.occurredAt.startsWith(String(year))) m[+d.occurredAt.slice(5, 7) - 1] += d.commitCount;
+    if (r.days.nodes.length >= 100) {
+      const oldest = r.days.nodes[r.days.nodes.length - 1].occurredAt;
+      if (oldest > knownFrom) knownFrom = oldest;
+    }
+    return { name: r.repository.name, priv: r.repository.isPrivate, total: r.contributions.totalCount, m };
+  });
+  // The first whole month after knownFrom (a month that started before it is partly unknown).
+  const firstKnown = knownFrom === from ? 0 : +knownFrom.slice(5, 7);
+  const ledMonths: WrappedStory["ledMonths"] = [...perMonth]
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 5)
+    // Private repos compete for the months but their names never leave.
+    .filter((r) => !r.priv)
+    .map((r) => {
+      let best: number | null = null, led = 0;
+      for (let mo = firstKnown; mo < 12; mo++) {
+        const top = Math.max(...perMonth.map((o) => o.m[mo]));
+        if (!r.m[mo] || r.m[mo] < top || perMonth.some((o) => o !== r && o.m[mo] === top)) continue;
+        led++;
+        if (best == null || r.m[mo] > r.m[best]) best = mo;
+      }
+      return { name: r.name, month: best, led };
+    });
 
   // Commits: the top 3 public repos' history, plus the repos holding the first and last commit days.
   const pub = c.commitContributionsByRepository.filter((r) => r?.repository && !r.repository.isPrivate);
@@ -229,8 +307,8 @@ export async function fetchWrappedStory(login: string, year: number, token: stri
           signal: AbortSignal.timeout(TIMEOUT),
         });
         if (!r.ok) return null;
-        const j = (await r.json()) as { starred_at: string; user: { login: string } }[];
-        return j[0] ? { login: j[0].user.login, at: j[0].starred_at } : null;
+        const j = (await r.json()) as { starred_at: string; user: { login: string; avatar_url: string } }[];
+        return j[0] ? { login: j[0].user.login, at: j[0].starred_at, avatarUrl: j[0].user.avatar_url } : null;
       } catch {
         return null;
       }
@@ -252,11 +330,13 @@ export async function fetchWrappedStory(login: string, year: number, token: stri
 
   return {
     joinedYear: +u.createdAt.slice(0, 4),
+    years: await yearsP,
     lastYearTotal: u.last?.contributionCalendar.totalContributions ?? null,
     privateCount: c.restrictedContributionsCount,
     firstCommit,
     lastCommit: toLocal(pick(lasts, -1)),
     born,
+    ledMonths,
     hours: offset == null ? [] : hours,
     sampled: sample.length,
     biggest,
@@ -264,8 +344,38 @@ export async function fetchWrappedStory(login: string, year: number, token: stri
     agentFile,
     topWord,
     stranger,
+    outside,
+    crew,
     hit,
   };
+}
+
+/** Contributions per year from the account's first year to this one, each with its top public
+ * repo by commits. Empty when GitHub fails (the story then hides). */
+async function fetchYears(login: string, joined: number, year: number, token: string): Promise<WrappedStory["years"]> {
+  const ys: number[] = [];
+  for (let y = Math.max(2008, joined); y <= year; y++) ys.push(y);
+  const part = (y: number) =>
+    `y${y}: contributionsCollection(from: "${y}-01-01T00:00:00Z", to: "${y}-12-31T23:59:59Z") {
+      contributionCalendar { totalContributions }
+      commitContributionsByRepository(maxRepositories: 3) { contributions { totalCount } repository { name isPrivate } }
+    }`;
+  type Y = { contributionCalendar: { totalContributions: number }; commitContributionsByRepository: { contributions: { totalCount: number }; repository: { name: string; isPrivate: boolean } }[] };
+  try {
+    // One query for all years times out on old accounts (GitHub 502), so 4 years per query.
+    const chunks: number[][] = [];
+    for (let i = 0; i < ys.length; i += 4) chunks.push(ys.slice(i, i + 4));
+    const parts = await Promise.all(chunks.map((ch) => gql<{ user: Record<string, Y> | null }>(token, `query($login: String!) { user(login: $login) { ${ch.map(part).join("\n")} } }`, { login })));
+    const all: Record<string, Y> = Object.assign({}, ...parts.map((r) => r.user ?? {}));
+    return ys.map((y) => {
+      const d = all[`y${y}`];
+      const top = d?.commitContributionsByRepository.find((x) => !x.repository.isPrivate);
+      return { year: y, total: d?.contributionCalendar.totalContributions ?? 0, top: top?.repository.name ?? null };
+    });
+  } catch (err) {
+    console.error("wrapped years failed", login, err instanceof Error ? err.message : err);
+    return [];
+  }
 }
 
 /** The dev's commits of the year, oldest first, with their local time. Null when search is busy. */

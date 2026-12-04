@@ -39,6 +39,8 @@ export interface WrappedData {
   topPercent: number | null; // e.g. 2 = Top 2% of Git City devs this year
   /** Share of Git City devs with fewer contributions this year (0-99), null when unknown. */
   beatPercent: number | null;
+  /** Place among Git City devs on this year's contributions (#1 = most), null when unknown. */
+  rank: { n: number; of: number } | null;
   title: PowerTitle;
 }
 
@@ -126,6 +128,9 @@ export interface StoryCommit {
 export interface WrappedStory {
   /** Year the GitHub account was made. */
   joinedYear: number;
+  /** Contributions per year since the account was made, this year last; top = the public repo
+   * with the most commits that year. Missing in old caches. */
+  years?: { year: number; total: number; top: string | null }[];
   /** Contributions the year before, null when GitHub didn't say. */
   lastYearTotal: number | null;
   /** Contributions to private repos this year (only counts, never names). */
@@ -134,6 +139,10 @@ export interface WrappedStory {
   lastCommit: StoryCommit | null;
   /** Public repos the dev created this year, oldest first. alive = pushed in the last 60 days. */
   born: { name: string; createdAt: string; stars: number; alive: boolean }[];
+  /** The top 5 repos by commits, each with the month (0-11) it had the most commits of all the dev's
+   * repos, outright, and how many months it led; month null when it never led a month the data fully
+   * covers. Missing in old caches. */
+  ledMonths?: { name: string; month: number | null; led: number }[];
   /** Commits per local hour (0-23) over the sampled commits. */
   hours: number[];
   /** How many commits the sample holds (hours, words, AI and the biggest commit read from it). */
@@ -147,8 +156,12 @@ export interface WrappedStory {
   topWord: { word: string; n: number } | null;
   /** The first PR someone else merged into a repo the dev doesn't own. */
   stranger: { repo: string; stars: number; by: string; byAvatar: string; title: string; at: string } | null;
+  /** Public repos owned by someone else that got the dev's commits or PRs (25 + 25 repos read at most). */
+  outside: { n: number; repos: { repo: string; name: string; owner: string; ownerAvatar: string; stars: number; commits: number; prs: number }[] } | null;
+  /** People who reviewed or merged the dev's PRs; n = how many of those PRs. */
+  crew: { n: number; people: { login: string; avatarUrl: string; n: number }[] } | null;
   /** A repo born this year that took off: first star, when it passed 1,000. */
-  hit: { repo: string; createdAt: string; stars: number; forks: number; firstStar: { login: string; at: string } | null; k1At: string | null } | null;
+  hit: { repo: string; createdAt: string; stars: number; forks: number; firstStar: { login: string; at: string; avatarUrl?: string } | null; k1At: string | null } | null;
 }
 
 /** What the dev did inside Git City this year. Null when they never logged in. */
@@ -165,6 +178,14 @@ export interface WrappedGame {
   demolished: number;
   /** The last dev who brought theirs down. */
   fellTo: { login: string; avatarUrl: string; at: string } | null;
+  /** Devs who visited their building this year. */
+  visitors: {
+    n: number;
+    /** Up to 40 of them, the most loyal first. days = days they came. */
+    faces: { login: string; avatarUrl: string; days: number }[];
+  };
+  /** Git City level now, the level on Jan 1 (from this year's XP log) and the XP earned this year. */
+  xp: { level: number; levelJan: number; year: number; total: number };
 }
 
 // ─── Head to head ─────────────────────────────────────────────
