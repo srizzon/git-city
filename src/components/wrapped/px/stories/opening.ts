@@ -1,181 +1,223 @@
-import {
-  BORDER, CREAM, DIM, GROUND, H, LIME, LV, MARGIN, MUTED, PX, W,
-  clamp, cutTo, fit, imageEl, outCubic, outQuart, place, rgb, rnd, setSeed, sq, textEl, wpx,
-  type El, type G, type Px, tr,
-} from "../core";
+import { BORDER, CREAM, LIME, LV, MUTED, PX, W, clamp, easeIO, fmt, imageEl, label, outBack, outCubic, rnd, setSeed, tr, type El, type G } from "../core";
+import { ambient } from "../scene";
 import type { StoryDef } from "../story";
-import type { View } from "../view";
-import { faceSrc } from "./helpers-a";
+import type { Proof } from "../view";
+import { faceSrc, fitLabel } from "./helpers-a";
+import { remoteFace, stack } from "./helpers-c";
 
-// Opening, layout L2 (approved): the year's contribution graph appears one square a day, then
-// every square flies to a pixel of the screen (year, Wrapped, photo, name), centred in the sky;
-// the month city rises on the horizon and "Tap to start" blinks on the street.
+// Opening (approved 2026-12-02): "N devs already unwrapped their 2026. Now it's your turn."
+// Few devs so far (launch days): a wall of the latest faces with one empty slot, your face drops in.
+// Many: the city map from above lights one lot per dev, the camera dives into your dark lot and it
+// opens into your face, with the city's commits drifting behind it.
 
-interface Item {
-  el: El;
-  at: number;
-  fade?: boolean;
-  extra: Px[];
-  done: number;
-}
-interface Day {
-  x: number;
-  y: number;
-  lv: number;
-  c: number[];
-  in: number;
-  to?: Px;
-  tc?: number[];
-  go?: number;
-  item?: Item;
-}
+/** Under this many, the count is too small to brag about: the wall of faces and the first-ones line. */
+const FEW = 500;
 
-function screen(v: View, img: CanvasImageSource) {
-  const full = W - 2 * MARGIN;
-  const HEAD = 150;
-  // The header joins the lockup, right above the year; the whole group sits centred in the sky.
-  const name = cutTo("@" + v.login, 12, full - 38);
-  const nm = textEl(name, 12, 0, MUTED);
-  const x0 = (W - (28 + 10 + wpx(nm))) / 2;
-  const face = imageEl(img, x0, HEAD, 28);
-  const who = place(nm, { left: x0 + 38, cy: HEAD + 14 });
-  const at = (el: El, t: number, fade = false): Item => ({ el, at: t, fade, extra: [], done: 0 });
-  const yr = place(fit(String(v.year), full, LIME), { cx: W / 2, top: HEAD + 28 + 22 });
-  const wr = place(textEl("Wrapped", 40, 0, CREAM), { cx: W / 2, top: yr.bottom + 20 });
-  const ln = place(textEl(tr("Your year in code", "Seu ano em código"), 16, 0, MUTED, { spacing: 1 }), { cx: W / 2, top: wr.bottom + 22 });
-  return [at(yr, 0), at(wr, 0.22), at(ln, 0.4, true), at(face, 0.3), at(who, 0.36)];
-}
+const fade = (g: G, el: El, a: number) => {
+  if (a <= 0) return;
+  g.globalAlpha = Math.min(1, a);
+  el.real(g);
+  g.globalAlpha = 1;
+};
 
-// The year builds the screen.
-function build(v: View, img: CanvasImageSource) {
-  const S = PX.S;
-  setSeed(11);
-  const items = screen(v, img);
-  const line = items.splice(items.findIndex((i) => i.fade), 1)[0]; // the small line just fades in
-  const cell = 5, gap = 1, cols = Math.ceil(v.levels.length / 7);
-  const gx = (W - cols * (cell + gap)) / 2, gy = 290;
-  const days: Day[] = v.levels.map((lv, i) => {
-    const col = Math.floor(i / 7), row = i % 7, l = Math.max(0, Math.min(4, lv));
-    return { x: (gx + col * (cell + gap)) * S, y: (gy + row * (cell + gap)) * S, lv: l, c: rgb(LV[l]), in: 0.05 + col * 0.008 };
-  });
-  // Hand out the days: each element, in order, takes the days nearest under its pixels (left to right).
-  const FLY = 0.75, GO = 0.7, STEP = 0.09;
-  let pool = days.slice();
-  items.forEach((it, n) => {
-    const px = it.el.px.slice().sort((a, b) => a.x - b.x);
-    const take = pool.length >= px.length ? px.length : pool.length;
-    const chosen = pool
-      .slice()
-      .sort((a, b) => a.x - b.x)
-      .filter((_, i, arr) => i % Math.max(1, Math.floor(arr.length / take)) === 0)
-      .slice(0, take);
-    const used = new Set(chosen);
-    pool = pool.filter((d) => !used.has(d));
-    chosen.forEach((d, i) => {
-      const p = px[i];
-      d.to = p;
-      d.tc = rgb(p.color);
-      d.go = GO + n * STEP + rnd() * 0.12;
-      d.item = it;
-    });
-    it.extra = px.slice(chosen.length); // more pixels than days left: these fade in
-    it.done = GO + n * STEP + 0.12 + FLY;
-  });
-  const lineAt = GO + items.length * STEP + FLY * 0.6;
-  const end = Math.max(...items.map((i) => i.done), lineAt + 0.3);
-  const draw = (g: G, t: number) => {
-    for (const it of items) if (t >= it.done) it.el.real(g);
-    if (t >= lineAt) {
-      g.globalAlpha = clamp((t - lineAt) / 0.3);
-      line.el.real(g);
-      g.globalAlpha = 1;
-    }
-    for (const d of days) {
-      if (t < d.in) continue;
-      const a = clamp((t - d.in) / 0.12);
-      if (!d.to || !d.item || !d.tc || d.go === undefined) {
-        // days not needed: dim and sink away
-        const k = clamp((t - GO) / 0.5);
-        if (k >= 1) continue;
-        sq(g, d.x, d.y + outCubic(k) * 30 * S, cell * S - 1, LV[d.lv], a * (1 - k));
-        continue;
-      }
-      if (t >= d.item.done) continue;
-      const k = outQuart(clamp((t - d.go) / FLY));
-      const x = d.x + (d.to.x - d.x) * k, y = d.y + (d.to.y - d.y) * k;
-      const sz = cell * S + (d.to.s - cell * S) * k;
-      const tc = d.tc;
-      const c = d.c.map((val, j) => Math.round(val + (tc[j] - val) * k));
-      sq(g, x, y, Math.max(1, sz - (sz >= 6 ? 1 : 0)), `rgb(${c[0]},${c[1]},${c[2]})`, a);
-    }
-    for (const it of items)
-      for (const p of it.extra) {
-        const k = clamp((t - (it.done - 0.25)) / 0.25);
-        if (k > 0 && t < it.done) sq(g, p.x, p.y, p.s - 1, p.color, k);
-      }
+/** The count climbing from 0 to `total` between t0 and t1, one label per value, made once. */
+function counter(total: number, t0: number, t1: number, top: number) {
+  const cache = new Map<number, El>();
+  const at = (n: number) => {
+    if (!cache.has(n)) cache.set(n, label(fmt(n), 48, LIME, { top, font: "hero" }));
+    return cache.get(n)!;
   };
-  return { end, draw };
+  return {
+    value: (t: number) => Math.round(total * outCubic(clamp((t - t0) / (t1 - t0)))),
+    draw(g: G, t: number) {
+      if (t < t0) return;
+      at(this.value(t)).real(g);
+    },
+  };
 }
 
-// The city on the horizon: twelve buildings (one per month, real heights) on the ground line;
-// their windows come and go.
-function horizon(months: number[]) {
-  setSeed(5);
-  const n = 12, gap = 4, bw = (W - 24 - gap * (n - 1)) / n, max = Math.max(1, ...months), U = 7;
-  const blds = months.map((m, i) => {
-    const floors = Math.max(2, Math.round((m / max) * 16));
-    const x = 12 + i * (bw + gap);
-    const wins: { x: number; y: number; ph: number; sp: number }[] = [];
-    const per = Math.floor((bw - 4) / 6);
-    for (let f = 0; f < floors; f++)
-      for (let k = 0; k < per; k++) wins.push({ x: x + 3 + k * 6 + (bw - 4 - per * 6) / 2, y: GROUND - (f + 1) * U + 2, ph: rnd() * 6, sp: 0.3 + rnd() * 1.1 });
-    return { x, h: floors * U + 3, wins, at: 1.0 + i * 0.05 };
-  });
-  return (g: G, t: number) => {
-    const S = PX.S;
-    const road = outCubic(clamp((t - 0.7) / 0.4));
-    g.fillStyle = "#161618";
-    g.fillRect(0, GROUND * S, W * S * road, (H - GROUND) * S);
-    g.fillStyle = BORDER;
-    g.fillRect(0, GROUND * S, W * S * road, 3 * S);
-    for (const b of blds) {
-      const k = outCubic(clamp((t - b.at) / 0.45));
-      if (k <= 0) continue;
-      const h = b.h * k;
-      g.fillStyle = "#1c1c20";
-      g.fillRect(b.x * S, (GROUND - h) * S, bw * S, h * S);
-      for (const w of b.wins) {
-        if (w.y < GROUND - h) continue;
-        g.fillStyle = Math.sin(t * w.sp + w.ph) > -0.1 ? LIME : DIM;
-        g.fillRect(w.x * S, w.y * S, 3 * S, 3 * S);
+/** "devs already unwrapped their 2026." or, on launch day, the first-ones line. Two lines, centred. */
+function proofLines(total: number, year: number, top: number) {
+  const lines =
+    total >= FEW
+      ? [tr("devs already unwrapped", "devs já abriram"), tr(`their ${year}.`, `o seu ${year}.`)]
+      : [tr("Only a few devs", "Pouca gente chegou"), tr("got here before you.", "aqui antes de você.")];
+  return stack(lines, 16, CREAM, top, 10);
+}
+
+/** Few devs so far: their faces fill a wall, one slot stays empty and yours drops into it. */
+function queue(proof: Proof): StoryDef["make"] {
+  return ({ v, img }) => {
+    // A 5x5 grid, every tile on it. The others fill it in reading order, each row centred, and
+    // your slot comes right after the last one; a full wall keeps your slot dead centre.
+    const COLS = 5, F = 44, GAP = 8, MAXN = COLS * COLS - 1;
+    const many = proof.total >= FEW;
+    const others = Math.min(MAXN, Math.max(0, proof.total));
+    const full = others >= MAXN;
+    // Real faces where there are some; the other tiles are devs we can't show, as plain squares.
+    const real = proof.faces.slice(0, 20).map((u) => remoteFace(u));
+    const rows = Math.ceil((others + 1) / COLS);
+    const top = 300 - (rows * F + (rows - 1) * GAP) / 2 + 20;
+    const cell = (i: number, n: number) => {
+      const r = Math.floor(i / COLS), inRow = Math.min(COLS, n - r * COLS);
+      const rowW = inRow * F + (inRow - 1) * GAP;
+      return { x: (W - rowW) / 2 + (i % COLS) * (F + GAP), y: top + r * (F + GAP) };
+    };
+    setSeed(3);
+    const order = Array.from({ length: others }, (_, i) => ({ i, o: rnd() })).sort((a, b) => a.o - b.o);
+    const tiles: { x: number; y: number; at: number; face: number; lv: number }[] = [];
+    const centre = Math.floor(MAXN / 2);
+    order.forEach(({ i }, k) => {
+      const at = full ? (i >= centre ? i + 1 : i) : i; // a full wall leaves the centre for you
+      const p = cell(at, full ? MAXN + 1 : others + 1);
+      tiles.push({ ...p, at: 0.5 + (k / Math.max(1, others)) * 2.0, face: i < real.length ? i : -1, lv: 1 + Math.floor(rnd() * 3) });
+    });
+    const mine = cell(full ? centre : others, full ? MAXN + 1 : others + 1);
+    const gridBottom = top + rows * (F + GAP) - GAP;
+    const T0 = 0.5, T1 = 2.6, NEXT = 3.0, DROP = 3.4;
+    const count = counter(proof.total, T0, T1, 84);
+    const lines = proofLines(proof.total, v.year, many ? 144 : 120);
+    const next = fitLabel(tr("Now it's your turn.", "Agora é a sua vez."), [24, 16], CREAM, { top: gridBottom + 28, font: "bold" });
+    const sx = mine.x, sy = mine.y;
+    return {
+      end: DROP + 0.6,
+      draw(g, t) {
+        const S = PX.S;
+        for (const q of tiles) {
+          const k = outBack(clamp((t - q.at) / 0.25));
+          if (k <= 0) continue;
+          const x = q.x, y = q.y;
+          const s = F * k, o = (F - s) / 2;
+          if (q.face >= 0) real[q.face](g, x + o, y + o, s);
+          else {
+            g.fillStyle = LV[q.lv];
+            g.fillRect((x + o) * S, (y + o) * S, s * S, s * S);
+          }
+        }
+        // The empty slot: a dashed outline that blinks until your face lands.
+        if (t > 0.5 && t < DROP + 0.25) {
+          g.strokeStyle = Math.floor(t * 2.5) % 2 ? LIME : BORDER;
+          g.lineWidth = 2 * S;
+          g.setLineDash([4 * S, 3 * S]);
+          g.strokeRect(sx * S, sy * S, F * S, F * S);
+          g.setLineDash([]);
+        }
+        if (t > DROP) {
+          const k = outBack(clamp((t - DROP) / 0.35));
+          const y = sy - 120 * (1 - k);
+          g.drawImage(faceSrc(img), sx * S, y * S, F * S, F * S);
+          g.strokeStyle = LIME;
+          g.lineWidth = 3 * S;
+          g.strokeRect((sx - 2) * S, (y - 2) * S, (F + 4) * S, (F + 4) * S);
+        }
+        if (many) count.draw(g, t);
+        lines.forEach((e) => fade(g, e, (t - T0) / 0.4));
+        fade(g, next, (t - NEXT) / 0.3);
+      },
+    };
+  };
+}
+
+/** Many devs: the city from above, a lot lights per dev, the camera dives into yours. */
+function map(proof: Proof): StoryDef["make"] {
+  return ({ v, img }) => {
+    // 7x7 square blocks of 5x5 lots, a one-lot street between them; centred under the text.
+    const D = 4, STEP = 7, BLOCKS = 7, COLS = BLOCKS * 6 - 1, ROWS = COLS;
+    const SIDE = (COLS - 1) * STEP + D;
+    const OX = Math.round((W - SIDE) / 2), OY = 238;
+    const MC = Math.floor(COLS / 2), MR = Math.floor(ROWS / 2);
+    const many = proof.total >= FEW;
+    setSeed(17);
+    // Blocks of lots with streets between them, like the city map.
+    const dots: { x: number; y: number; at: number; lit: boolean }[] = [];
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++) {
+        if (c % 6 === 5 || r % 6 === 5 || (c === MC && r === MR)) continue;
+        dots.push({ x: OX + c * STEP, y: OY + r * STEP, at: 0, lit: false });
       }
-    }
+    const share = many ? 0.85 : Math.max(0.02, proof.total / FEW);
+    const T0 = 0.4, T1 = 2.4, ZOOM0 = 2.8, ZOOM1 = 4.0;
+    dots.forEach((d) => {
+      d.lit = rnd() < share;
+      d.at = T0 + rnd() * (T1 - T0);
+    });
+    const mx = OX + MC * STEP + D / 2, my = OY + MR * STEP + D / 2;
+    const count = counter(proof.total, T0, T1, 84);
+    const lines = proofLines(proof.total, v.year, many ? 144 : 120);
+    const FACE = 160;
+    const face = imageEl(faceSrc(img), (W - FACE) / 2, 200, FACE);
+    // The face at 16x16, so the dive shows it in big pixels.
+    const pix = document.createElement("canvas");
+    pix.width = pix.height = 16;
+    pix.getContext("2d")!.drawImage(faceSrc(img), 0, 0, 16, 16);
+    const next = fitLabel(tr("Now it's your turn.", "Agora é a sua vez."), [24, 16], CREAM, { top: 400, font: "bold" });
+    const who = label("@" + v.login, 12, MUTED, { top: 440 });
+    const amb = ambient(23);
+    return {
+      end: ZOOM1 + 0.6,
+      draw(g, t) {
+        const S = PX.S;
+        const z = easeIO(clamp((t - ZOOM0) / (ZOOM1 - ZOOM0)));
+        // The camera: from the whole map to your dot filling the face's square.
+        const K = 1 + z * (FACE / D - 1);
+        const tx = W / 2 + (mx - W / 2) * (1 - z), ty = 280 + (my - 280) * (1 - z);
+        g.save();
+        g.translate(tx * S, ty * S);
+        g.scale(K, K);
+        g.translate(-mx * S, -my * S);
+        // The neighbours fade out as the camera gets close, so only your lot is left.
+        g.globalAlpha = 1 - clamp((z - 0.55) / 0.35);
+        for (const d of dots) {
+          g.fillStyle = d.lit && t > d.at ? (t - d.at < 0.15 ? CREAM : LV[3]) : "#1e1e24";
+          g.fillRect(d.x * S, d.y * S, D * S, D * S);
+        }
+        g.globalAlpha = 1;
+        // Your lot: dark, then your face shows through it as the camera dives in.
+        g.fillStyle = "#2a2a30";
+        g.fillRect((mx - D / 2) * S, (my - D / 2) * S, D * S, D * S);
+        const fz = clamp((z - 0.35) / 0.5);
+        if (fz > 0) {
+          g.globalAlpha = fz;
+          g.imageSmoothingEnabled = false;
+          g.drawImage(pix, (mx - D / 2) * S, (my - D / 2) * S, D * S, D * S);
+          g.imageSmoothingEnabled = true;
+          g.globalAlpha = 1;
+        }
+        g.restore();
+        // Text over the map, gone when the camera dives.
+        const ta = 1 - clamp((t - ZOOM0) / 0.3);
+        if (ta > 0) {
+          g.globalAlpha = ta;
+          if (many) count.draw(g, t);
+          lines.forEach((e) => fade(g, e, ((t - T0) / 0.4) * ta));
+          g.globalAlpha = 1;
+        }
+        // At the end of the dive the dot is your face, drawn as its pixels.
+        if (z >= 1) {
+          // Behind the face: the city's little commits drifting up.
+          g.save();
+          g.globalAlpha = clamp((t - ZOOM1) / 0.6);
+          amb(g, t, -10);
+          g.restore();
+          fade(g, face, (t - ZOOM1) / 0.25);
+          // Your lot, picked: the same lime frame as your slot in the wall of faces.
+          const fa = clamp((t - ZOOM1 - 0.1) / 0.2);
+          if (fa > 0) {
+            g.globalAlpha = fa;
+            g.strokeStyle = LIME;
+            g.lineWidth = 3 * S;
+            g.strokeRect(((W - FACE) / 2 - 3) * S, (200 - 3) * S, (FACE + 6) * S, (FACE + 6) * S);
+            g.globalAlpha = 1;
+          }
+          fade(g, next, (t - ZOOM1 - 0.15) / 0.3);
+          fade(g, who, (t - ZOOM1 - 0.3) / 0.3);
+        }
+      },
+    };
   };
 }
 
 export const opening: StoryDef = {
   id: "opening",
-  make(ctx) {
-    const base = build(ctx.v, faceSrc(ctx.img));
-    const city = horizon(ctx.v.months);
-    // "Tap to start", centred on the street, blinking once the screen is built.
-    const tap = document.createElement("p");
-    tap.textContent = tr("Tap to start", "Toque para começar");
-    Object.assign(tap.style, {
-      position: "absolute", left: "0", right: "0", bottom: "17px", margin: "0", textAlign: "center",
-      fontSize: "11px", letterSpacing: ".2em", color: CREAM, opacity: "0", zIndex: "2", pointerEvents: "none",
-    });
-    ctx.host.appendChild(tap);
-    const showAt = base.end + 0.25;
-    return {
-      draw(g, t) {
-        base.draw(g, t);
-        city(g, t);
-        tap.style.opacity = t <= showAt ? "0" : (t - showAt) % 1.2 < 0.6 ? "1" : "0.3";
-      },
-      dispose() {
-        tap.remove();
-      },
-    };
-  },
+  make: (ctx) => (ctx.v.proof.total < FEW ? queue(ctx.v.proof) : map(ctx.v.proof))(ctx),
 };
