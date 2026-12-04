@@ -74,8 +74,6 @@ import {
   trackSkyAdCtaClick,
   trackReferralLinkLanded,
   trackShareClicked,
-  trackSignInPromptShown,
-  trackSignInPromptClicked,
   trackDisabledButtonClicked,
   trackEArcadeClicked,
 } from "@/lib/himetrica";
@@ -153,7 +151,6 @@ const FounderMessage = dynamic(() => import("@/components/FounderMessage"), { ss
 const EArcadeCard = dynamic(() => import("@/components/EArcadeCard"), { ssr: false });
 const GiftPreview = dynamic(() => import("@/components/ShopPreview"), { ssr: false });
 const RabbitCompletion = dynamic(() => import("@/components/RabbitCompletion"), { ssr: false });
-const LevelUpToast = dynamic(() => import("@/components/LevelUpToast"), { ssr: false });
 
 // Feature flags — flip to switch milestone banner
 
@@ -882,9 +879,6 @@ function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
   const [rabbitHintFlash, setRabbitHintFlash] = useState<string | null>(null);
 
   // Growth optimization (A1: sign-in prompt, A5: ad direct open)
-  const buildingClickCountRef = useRef(0);
-  const signInPromptShownRef = useRef(false);
-  const [signInPromptVisible, setSignInPromptVisible] = useState(false);
   const [adToast, setAdToast] = useState<string | null>(null);
 
   // Welcome CTA (shown after intro for non-logged-in users)
@@ -892,7 +886,6 @@ function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // XP level-up toast
-  const [levelUpLevel, setLevelUpLevel] = useState<number | null>(null);
 
   // Fly onboarding
   const [showDailyNudge, setShowDailyNudge] = useState(false);
@@ -1047,24 +1040,6 @@ function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
     authAvatar,
     flyVehicle,
   );
-
-  // Boss escape notice: the event window closed (cron archived it) while the
-  // boss was still alive. Without this the duck just vanishes in silence —
-  // there is a victory screen but no defeat beat.
-  const [bossEscaped, setBossEscaped] = useState(false);
-  const prevLiveEventIdRef = useRef<string | null>(null);
-  useEffect(() => {
-    const prev = prevLiveEventIdRef.current;
-    prevLiveEventIdRef.current = liveEvent?.id ?? null;
-    if (prev && !liveEvent) {
-      const bs = flyBossStateRef.current;
-      if (!bs.defeated && bs.updatedAt > 0) {
-        setBossEscaped(true);
-        const t = setTimeout(() => setBossEscaped(false), 12000);
-        return () => clearTimeout(t);
-      }
-    }
-  }, [liveEvent, flyBossStateRef]);
 
   // Poll HP from the PvP self state so the central fly HUD card can show
   // pixel hearts inline next to the score. State (not ref) so React re-renders.
@@ -2591,20 +2566,10 @@ function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
   const { streakData } = useStreakCheckin(session, !!myBuilding?.claimed);
 
   // Daily missions
-  const { data: dailiesData, trackClientMission, claim: claimDailies, refresh: refreshDailies, toasts: dailyToasts } = useDailies(session, !!myBuilding?.claimed);
+  const { data: dailiesData, trackClientMission, claim: claimDailies, refresh: refreshDailies } = useDailies(session, !!myBuilding?.claimed);
   // Stable ref so closures (visit useEffect, kudos callback) always use latest
   const trackMissionRef = useRef(trackClientMission);
   trackMissionRef.current = trackClientMission;
-
-  // Detect level-up from check-in XP result
-  useEffect(() => {
-    if (!streakData?.xp || !myBuilding) return;
-    const newLevel = streakData.xp.new_level;
-    const currentLevel = myBuilding.xp_level ?? 1;
-    if (newLevel > currentLevel) {
-      setLevelUpLevel(newLevel);
-    }
-  }, [streakData?.xp, myBuilding]);
 
   // Live users presence
   const { count: liveUsers } = useLiveUsers();
@@ -2724,22 +2689,6 @@ function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
       {/* Boss Invasion HUD overlay (only when live event mode) */}
       {bossPreview?.mode === "live" && <BossEventHUD flyMode={flyMode} accentColor={theme.accent} shadowColor={theme.shadow} leaderboard={liveLeaderboard} participants={liveEvent?.participants ?? 0} selfLogin={authLogin} />}
 
-      {/* Boss escaped notice (event window closed with the boss still alive) */}
-      {bossEscaped && (
-        <div className="pointer-events-none fixed left-1/2 top-24 z-50 -translate-x-1/2">
-          <div
-            className="border-2 bg-bg/90 px-5 py-3 text-center font-pixel uppercase backdrop-blur-sm"
-            style={{ borderColor: "#f0c060", boxShadow: "4px 4px 0 0 rgba(240,192,96,0.35)" }}
-          >
-            <div className="text-[13px] tracking-[0.2em]" style={{ color: "#f0c060" }}>
-              The Boss Duck escaped
-            </div>
-            <div className="mt-1 text-[10px] tracking-wider text-cream/70">
-              The city held the line. It will return.
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* 3D Canvas */}
       <CityCanvas
@@ -2941,16 +2890,6 @@ function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
         rabbitCinematicTarget={rabbitSighting ?? undefined}
         onBuildingClick={(b) => {
           trackBuildingClicked(b.login);
-          // A1: Sign-in prompt after 1 building click without session
-          if (!session && !signInPromptShownRef.current) {
-            buildingClickCountRef.current += 1;
-            if (buildingClickCountRef.current >= 1) {
-              signInPromptShownRef.current = true;
-              setSignInPromptVisible(true);
-              trackSignInPromptShown();
-              setTimeout(() => setSignInPromptVisible(false), 8000);
-            }
-          }
           // Compare pick mode: clicking a second building completes the pair
           if (compareBuilding && !comparePair) {
             if (b.login.toLowerCase() === compareBuilding.login.toLowerCase()) {
@@ -4431,36 +4370,6 @@ function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
         </div>
       )}
 
-      {/* ─── A1: Sign-in prompt after building exploration ─── */}
-      {signInPromptVisible && !session && (
-        <div className="fixed top-20 left-1/2 z-50 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-xs animate-[slide-up_0.2s_ease-out]">
-          <div className="border-[3px] border-border bg-bg-raised/95 px-4 py-3 backdrop-blur-sm">
-            <p className="text-[10px] text-cream normal-case mb-2.5 leading-relaxed">
-              Sign in to give Kudos, battle buildings, and claim yours
-            </p>
-            <button
-              onClick={() => {
-                trackSignInPromptClicked();
-                setSignInPromptVisible(false);
-                handleSignIn();
-              }}
-              className="btn-press w-full py-2 text-[10px] text-bg"
-              style={{
-                backgroundColor: theme.accent,
-                boxShadow: `2px 2px 0 0 ${theme.shadow}`,
-              }}
-            >
-              Sign in with GitHub
-            </button>
-            <button
-              onClick={() => setSignInPromptVisible(false)}
-              className="mt-1.5 w-full py-1 text-[8px] text-dim transition-colors hover:text-muted"
-            >
-              Maybe later
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* ─── A5: Ad redirect toast ─── */}
       {adToast && (
@@ -4477,67 +4386,7 @@ function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
         </div>
       )}
 
-      {/* ─── A8: Ghost preview CTA ─── */}
-      {ghostPreviewLogin && (
-        <div className="fixed top-20 left-1/2 z-50 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-xs animate-[slide-up_0.2s_ease-out]">
-          <div
-            className="border-[3px] bg-bg-raised/95 px-4 py-3 backdrop-blur-sm"
-            style={{ borderColor: theme.accent }}
-          >
-            <p className="text-[10px] text-cream normal-case mb-2 leading-relaxed">
-              Unlock effects for your building
-            </p>
-            <p className="text-[8px] text-muted normal-case mb-2.5">
-              Neon Outline, Particle Aura, Spotlight, and more
-            </p>
-            <Link
-              href={myBuilding?.claimed ? `/shop/${ghostPreviewLogin}/customize` : `/dev/${ghostPreviewLogin}`}
-              onClick={() => setGhostPreviewLogin(null)}
-              className="btn-press block w-full py-2 text-center text-[10px] text-bg"
-              style={{
-                backgroundColor: theme.accent,
-                boxShadow: `2px 2px 0 0 ${theme.shadow}`,
-              }}
-            >
-              {myBuilding?.claimed ? "Customize" : "Claim & Customize"} &rarr;
-            </Link>
-            <button
-              onClick={() => setGhostPreviewLogin(null)}
-              className="mt-1.5 w-full py-1 text-[8px] text-dim transition-colors hover:text-muted"
-            >
-              Dismiss
-            </button>
-          </div>
-        </div>
-      )}
 
-      {/* ─── A12: Streak reward toast ─── */}
-      {streakData?.streak_reward && streakData.checked_in && (
-        <div className="fixed top-20 left-1/2 z-50 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-xs animate-[slide-up_0.2s_ease-out]">
-          <div
-            className="border-[3px] bg-bg-raised/95 px-4 py-3 backdrop-blur-sm text-center"
-            style={{ borderColor: theme.accent }}
-          >
-            <p className="text-lg mb-1">🎁</p>
-            <p className="text-[10px] text-cream normal-case mb-1 font-bold">
-              {streakData.streak_reward.milestone}-day streak reward!
-            </p>
-            <p className="text-[9px] normal-case mb-2" style={{ color: theme.accent }}>
-              You unlocked {streakData.streak_reward.item_name}
-            </p>
-            <Link
-              href={`/shop/${authLogin}/customize`}
-              className="btn-press block w-full py-1.5 text-center text-[9px] text-bg"
-              style={{
-                backgroundColor: theme.accent,
-                boxShadow: `2px 2px 0 0 ${theme.shadow}`,
-              }}
-            >
-              Equip now &rarr;
-            </Link>
-          </div>
-        </div>
-      )}
 
       {/* ─── Building Profile Card ─── */}
       {/* Desktop: right edge, vertically centered. Mobile: bottom sheet, centered. */}
@@ -5768,36 +5617,7 @@ function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
         </div>
       )}
 
-      {/* ─── Daily mission progress toasts (top-center, always visible) ─── */}
-      {dailyToasts.length > 0 && (
-        <div className="pointer-events-none fixed left-1/2 top-4 z-60 flex -translate-x-1/2 flex-col items-center gap-1.5">
-          {dailyToasts.map((t) => (
-            <div
-              key={t.id}
-              className="pointer-events-none border-2 border-border bg-bg-raised/95 px-4 py-2 text-[11px] backdrop-blur-sm"
-              style={{ animation: "toastDrop 0.3s ease-out, toastOut 0.4s ease-in 2s forwards", borderColor: t.done ? theme.accent : undefined }}
-            >
-              <span style={{ color: theme.accent }}>{t.done ? "\u2713" : "\u2606"}</span>
-              {" "}{t.title}{t.done ? " \u2014 Complete!" : ""}
-            </div>
-          ))}
-          <style jsx>{`
-            @keyframes toastDrop {
-              from { opacity: 0; transform: translateY(-16px); }
-              to { opacity: 1; transform: translateY(0); }
-            }
-            @keyframes toastOut {
-              from { opacity: 1; }
-              to { opacity: 0; transform: translateY(-8px); }
-            }
-          `}</style>
-        </div>
-      )}
 
-      {/* ─── Level Up Toast ─── */}
-      {levelUpLevel !== null && (
-        <LevelUpToast level={levelUpLevel} onDone={() => setLevelUpLevel(null)} />
-      )}
 
       {/* ─── City Pulse (ambient live activity) ─── */}
       {!flyMode && !introMode && !rabbitCinematic && feedEvents.length >= 1 && (
