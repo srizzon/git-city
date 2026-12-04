@@ -3,6 +3,7 @@ import Link from "next/link";
 import { WRAPPED_YEAR } from "@/lib/wrapped-shared";
 import VsForm from "@/components/wrapped/VsForm";
 import HeroBoard from "@/components/wrapped/HeroBoard";
+import DotGlow from "@/components/wrapped/DotGlow";
 import FamousDevs from "@/components/wrapped/FamousDevs";
 import LangSwitch from "@/components/wrapped/LangSwitch";
 import { getFamous, getHeroBoard } from "@/lib/wrapped-famous";
@@ -52,9 +53,9 @@ export default async function WrappedHome() {
         <LangSwitch lang={lang} />
       </nav>
 
-      <section className="border-t-[3px] border-border">
+      <DotGlow className="border-t-[3px] border-border">
         <HeroBoard lang={lang} rows={board} />
-      </section>
+      </DotGlow>
 
       {book.length > 0 && (
         <section className="border-t-[3px] border-border">
