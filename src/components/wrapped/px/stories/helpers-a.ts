@@ -1,4 +1,4 @@
-import { BORDER, MARGIN, W, cutTo, label, place, textEl, wpx, type El } from "../core";
+import { BORDER, TEXT_EDGE, W, cutTo, label, place, textEl, wpx, type El, type FontRole } from "../core";
 
 /** The avatar, or a plain grey square when it failed to load (loadAvatar hands back a 1x1). */
 export function faceSrc(img: HTMLImageElement): CanvasImageSource {
@@ -11,11 +11,11 @@ export function faceSrc(img: HTMLImageElement): CanvasImageSource {
   return c;
 }
 
-/** A centred story line at the first size that keeps it 28 units from both edges; cut with ".." at the last. */
-export function fitLabel(str: string, sizes: number[], color: string, o: { top?: number; cy?: number; bottom?: number }): El {
-  const full = W - 2 * MARGIN;
+/** A centred story line at the first size that keeps it TEXT_EDGE units from both edges; cut with ".." at the last. */
+export function fitLabel(str: string, sizes: number[], color: string, o: { top?: number; cy?: number; bottom?: number; font?: FontRole }): El {
+  const full = W - 2 * TEXT_EDGE;
   for (const size of sizes) {
-    const e = place(textEl(str, size, 0, color, { spacing: 1 }), { cx: W / 2, ...o });
+    const e = place(textEl(str, size, 0, color, { spacing: 1, font: o.font }), { cx: W / 2, ...o });
     if (wpx(e) <= full) return label(str, size, color, o);
   }
   const last = sizes[sizes.length - 1];

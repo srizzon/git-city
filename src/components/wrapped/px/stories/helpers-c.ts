@@ -1,4 +1,4 @@
-import { BORDER, CREAM, MUTED, PX, RAISED, W, clamp, cutTo, imageEl, label, loadAvatar, place, textEl, wpx, type El, type G, LANG } from "../core";
+import { BORDER, CREAM, MUTED, PX, RAISED, W, clamp, cutTo, imageEl, label, loadAvatar, place, textEl, wpx, type El, type FontRole, type G, LANG } from "../core";
 import { faceSrc } from "./helpers-a";
 
 // Shared bits of the story chapter built on the extras (commits, people, the city).
@@ -10,6 +10,71 @@ export function clean(msg: string): string {
     .replace(/[^\p{L}\p{N}\p{P}\p{Zs}+=<>$^`|~]/gu, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/**
+ * A commit message laid out to look good at any length: the conventional prefix dropped
+ * ("docs: ", "feat(api)!: "), quoted, 16 units on up to 2 balanced lines, else 12 units on up
+ * to 3, else cut at a word with "...". Never cut mid-word unless one word is wider than a line.
+ * No lines when nothing printable is left.
+ */
+export function fitMessage(raw: string, maxW: number, ladder: readonly (readonly [number, number])[] = [[16, 2], [12, 3]], font: FontRole = "pixel"): { lines: string[]; size: number } {
+  const body = clean(raw).replace(/^[a-z]+(\([^)]*\))?!?:\s+(?=\S)/i, "");
+  // Nothing printable (an emoji-only commit): no message line at all.
+  if (!body) return { lines: [], size: 16 };
+  const msg = body;
+  const w = (s: string, size: number) => wpx(textEl(s, size, 0, CREAM, { spacing: 1, font }));
+  for (const [size, max] of ladder) {
+    const lines = balance(`"${msg}"`, size, maxW, max, font);
+    if (lines) return { lines, size };
+  }
+  // Too long even small: as many words as fit on 3 lines at 12, then "...".
+  const words = msg.split(" ");
+  for (let n = words.length - 1; n >= 1; n--) {
+    const lines = balance(`"${words.slice(0, n).join(" ")}..."`, 12, maxW, 3, font);
+    if (lines) return { lines, size: 12 };
+  }
+  return { lines: [cutTo(`"${msg}`, 12, maxW - w('"', 12)) + '"'], size: 12 };
+}
+
+/** Our own copy (not a commit message) on even lines: the first size in `ladder` that fits. No quotes. */
+export function fitLines(str: string, maxW: number, ladder: readonly (readonly [number, number])[] = [[16, 2], [12, 3]], font: FontRole = "pixel"): { lines: string[]; size: number } {
+  for (const [size, max] of ladder) {
+    const lines = balance(str, size, maxW, max, font);
+    if (lines) return { lines, size };
+  }
+  const [size, max] = ladder[ladder.length - 1];
+  return { lines: balance(str, size, 1e9, max, font) ?? [str], size };
+}
+
+/** Greedy wrap at the narrowest width that still fits in `max` lines, so lines come out even. Null if it can't fit. */
+function balance(str: string, size: number, maxW: number, max: number, font: FontRole = "pixel"): string[] | null {
+  const w = (s: string) => wpx(textEl(s, size, 0, CREAM, { spacing: 1, font }));
+  const words = str.split(" ").filter(Boolean);
+  const wrap = (lim: number) => {
+    const out: string[] = [];
+    let cur = "";
+    for (const word of words) {
+      const next = cur ? `${cur} ${word}` : word;
+      if (w(next) <= lim || !cur) cur = next;
+      else {
+        out.push(cur);
+        cur = word;
+      }
+    }
+    if (cur) out.push(cur);
+    return out;
+  };
+  const full = wrap(maxW);
+  if (full.length > max || full.some((l) => w(l) > maxW)) return null;
+  let lo = 0, hi = maxW;
+  for (let k = 0; k < 10; k++) {
+    const mid = (lo + hi) / 2;
+    const t = wrap(mid);
+    if (t.length <= full.length && t.every((l) => w(l) <= mid)) hi = mid;
+    else lo = mid;
+  }
+  return wrap(hi);
 }
 
 /** Words into lines of at most `maxW` units at `size`; the last line is cut with ".." when it runs over. */
