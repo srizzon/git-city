@@ -18,7 +18,7 @@ import "./px/wpx.css";
 // The Wrapped: full-screen pixel stories on a 360x640 stage, paged vertically. Swipe up (or tap
 // the right of the screen) for the next one, down (or the left) to go back, hold to pause.
 // Nothing moves on its own. It opens only once every piece of data is in, so the list of
-// stories never changes while it plays. After the stories: the card picker, then the finale.
+// stories never changes while it plays. After the stories: the finale, which opens your cards.
 
 const HOLD_MS = 220;
 const SWIPE = 40;
@@ -77,7 +77,13 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof }: 
   const v = useMemo(() => makeView(data, initialCity, extra?.story ?? null, extra?.game ?? null, proof), [data, initialCity, extra, lang, proof]); // eslint-disable-line react-hooks/exhaustive-deps
   const vShare = useMemo(() => makeView(data, city, extra?.story ?? null, extra?.game ?? null, proof), [data, city, extra, lang, proof]); // eslint-disable-line react-hooks/exhaustive-deps
   const stories = useMemo<StoryDef[]>(() => (ready ? playlist((s) => !s.when || s.when(v)) : []), [v, ready]);
-  const PICK = stories.length, END = stories.length + 1;
+  // PICK: the first page after the stories; END: the finale, the same page.
+  const PICK = stories.length, END = stories.length;
+  // Your cards, from the finale: each story's first share card, the ones designed with it.
+  const allCards = useMemo<Card[]>(
+    () => stories.flatMap((s) => (s.share && (!s.shareIf || s.shareIf(v)) ? (s.cards?.(vShare) ?? []).slice(0, 1) : [])),
+    [stories, v, vShare],
+  );
 
   // Review links: ?s=<story id> opens on that story (read once, on the client).
   const [want] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("s")));
@@ -148,7 +154,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof }: 
     const story = stories[i];
     let m: Motion | null = null;
     try {
-      m = story.make({ v, img, host: host.current, now, openShare: () => setI(PICK), saveSummary });
+      m = story.make({ v, img, host: host.current, now, openShare: () => setStoryCards(allCards), saveSummary });
     } catch (err) {
       console.error("wrapped story failed", story.id, err);
     }
@@ -174,7 +180,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof }: 
       m?.dispose?.();
       el.innerHTML = "";
     };
-  }, [i, img, k, hs, dy, stories, v, now, saveSummary, PICK, ready]);
+  }, [i, img, k, hs, dy, stories, v, now, saveSummary, PICK, ready, allCards]);
 
   // The vertical page turn: the last frame slides away while the new screen slides in.
   useEffect(() => {
@@ -211,7 +217,6 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof }: 
     function onKey(e: KeyboardEvent) {
       if (!ready || (e.target as HTMLElement)?.tagName === "INPUT") return;
       if (storyCards) return; // the story's share carousel is open: its own keys
-      if (i === PICK && (e.key === "ArrowRight" || e.key === "ArrowLeft")) return; // the picker's own keys
       if (["ArrowDown", "ArrowRight", " ", "PageDown"].includes(e.key)) {
         e.preventDefault();
         go(i + 1);
@@ -299,15 +304,14 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof }: 
             {/* The share carousel and the end page are laid out on the 640 stage, centred on a tall phone. */}
             {ready && (i >= PICK || storyCards) && <div className="absolute inset-0 z-20 bg-[#0d0d0f]" />}
             <div className="absolute left-0 z-20" style={{ top: dy, width: W, height: H, pointerEvents: ready && (i >= PICK || storyCards) ? "auto" : "none" }}>
-              {ready && i === PICK && img && <CardPicker v={vShare} img={img} dy={dy} onBack={() => go(PICK - 1)} />}
-              {ready && i < PICK && img && storyCards && <CardPicker v={vShare} img={img} dy={dy} list={storyCards} onBack={() => setStoryCards(null)} />}
-              {ready && i === END && <Finale login={data.login} onReplay={() => go(0)} onCards={() => go(PICK)} />}
+              {ready && img && storyCards && <CardPicker v={vShare} img={img} dy={dy} list={storyCards} onBack={() => setStoryCards(null)} />}
+              {ready && i === END && !storyCards && <Finale login={data.login} onReplay={() => go(0)} onCards={allCards.length ? () => setStoryCards(allCards) : undefined} />}
             </div>
             {/* The same chrome on every page, like Spotify's. Header: back to the previous page on the left,
                 the Git City mark in the middle. Footer, once the page settles: share (when the page has a card) and,
                 under it, the blinking "Tap to continue" the opening taught. On desktop back is the arrow
                 beside the frame (wpx.css hides the header one). */}
-            {ready && !storyCards && i !== PICK && (
+            {ready && !storyCards && (
               <div className="wpx-head">
                 {i > 0 && (
                   <button onPointerDown={stop} onPointerUp={stop} onClick={() => go(i - 1)} aria-label={tr("Previous", "Anterior")} className="wpx-head-back">

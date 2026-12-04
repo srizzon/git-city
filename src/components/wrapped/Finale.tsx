@@ -7,7 +7,7 @@ import { normalizeLogin } from "@/lib/wrapped-shared";
 import { tr } from "./px/core";
 
 // The end of the Wrapped, after the cards: bring someone in (compare with a friend, play in a
-// town, make a friend's Wrapped), then watch it again. Laid out in 360x640 units.
+// town), watch it again or open your cards, and the way back to the Wrapped's page. Laid out in 360x640 units.
 
 const btn = "border-[3px] px-3 py-2 text-[11px]";
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -19,7 +19,7 @@ export default function Finale({
 }: {
   login: string;
   onReplay: () => void;
-  onCards: () => void;
+  onCards?: () => void;
 }) {
   const router = useRouter();
   // Sent here from the landing's wall to compare with someone: their login waits in the box.
@@ -66,19 +66,23 @@ export default function Finale({
         <Link href="/towns" className={`${btn} flex-1 border-[#2a2a30] text-center text-[#e8dcc8] hover:border-[#e8dcc8]`}>
           {tr("Play in a town", "Jogar numa town")}
         </Link>
-        <Link href="/wrapped" className={`${btn} flex-1 border-[#2a2a30] text-center text-[#e8dcc8] hover:border-[#e8dcc8]`}>
-          {tr("Unwrap a friend", "Abrir o de um amigo")}
-        </Link>
       </div>
 
       <div className="mt-8 flex gap-2">
         <button onClick={onReplay} className={`${btn} flex-1 border-[#2a2a30] text-[#e8dcc8] hover:border-[#e8dcc8]`}>
           {tr("Watch again", "Ver de novo")}
         </button>
-        <button onClick={onCards} className={`${btn} flex-1 border-[#2a2a30] text-[#e8dcc8] hover:border-[#e8dcc8]`}>
-          {tr("Your cards", "Seus cards")}
-        </button>
+        {onCards && (
+          <button onClick={onCards} className={`${btn} flex-1 border-[#2a2a30] text-[#e8dcc8] hover:border-[#e8dcc8]`}>
+            {tr("Your cards", "Seus cards")}
+          </button>
+        )}
       </div>
+
+      {/* The way out: back to the Wrapped's page, where a friend's can be unwrapped too. */}
+      <Link href="/wrapped" className="mt-auto mb-10 self-center text-[11px] text-[#8c8c9c] underline underline-offset-4 hover:text-[#e8dcc8]">
+        &larr; {tr("Back to Git City Wrapped", "Voltar pro Git City Wrapped")}
+      </Link>
     </div>
   );
 }
