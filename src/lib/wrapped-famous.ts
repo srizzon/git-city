@@ -43,6 +43,6 @@ export const getHeroBoard = unstable_cache(
         : (await getFamous()).map((e) => ({ login: e.data.login, name: e.famous.name, bio: e.famous.bio.en, avatar: e.data.avatarUrl, n: e.data.contributions }));
     return rows.filter((r): r is HeroRow => !!r).sort((a, b) => b.n - a.n);
   },
-  ["wrapped-hero-board-v1"],
+  ["wrapped-hero-board-v2"],
   { revalidate: 60 * 60 * 6 },
 );

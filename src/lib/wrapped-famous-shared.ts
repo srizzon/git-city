@@ -51,17 +51,17 @@ export interface FamousEntry {
 
 /** The landing hero's board in Portuguese: Brazilian devs Brazilian readers know. Bios are pt only. */
 export const HERO_BR: { login: string; name: string; bio: string }[] = [
-  { login: "josevalim", name: "José Valim", bio: "Criou o Elixir" },
-  { login: "zenorocha", name: "Zeno Rocha", bio: "Criou o Dracula, fundou o Resend" },
-  { login: "filipedeschamps", name: "Filipe Deschamps", bio: "YouTuber, criou o TabNews" },
-  { login: "akitaonrails", name: "Fabio Akita", bio: "Canal Akitando" },
-  { login: "diego3g", name: "Diego Fernandes", bio: "Cofundou a Rocketseat" },
-  { login: "gustavoguanabara", name: "Gustavo Guanabara", bio: "Criou o Curso em Vídeo" },
+  { login: "josevalim", name: "José Valim", bio: "Criou o Elixir. Você, um to-do list" },
+  { login: "zenorocha", name: "Zeno Rocha", bio: "Deixou seu editor roxo com o Dracula" },
+  { login: "filipedeschamps", name: "Filipe Deschamps", bio: "O Michel Teló da bolha dev" },
+  { login: "akitaonrails", name: "Fabio Akita", bio: "Vídeo de 2h e você assiste inteiro" },
+  { login: "diego3g", name: "Diego Fernandes", bio: "Te fez virar a noite numa NLW" },
+  { login: "gustavoguanabara", name: "Gustavo Guanabara", bio: "Ainda te chama de gafanhoto" },
   { login: "loiane", name: "Loiane Groner", bio: "Cursos grátis no Loiane Training" },
   { login: "rafaballerini", name: "Rafaella Ballerini", bio: "Cria conteúdo de programação" },
   { login: "maykbrito", name: "Mayk Brito", bio: "Ensina JavaScript e React" },
-  { login: "ErickWendel", name: "Erick Wendel", bio: "Ensina JavaScript, embaixador do Node.js" },
-  { login: "lucasmontano", name: "Lucas Montano", bio: "YouTuber de programação" },
+  { login: "ErickWendel", name: "Erick Wendel", bio: "Recriou o Node.js do zero, por diversão" },
+  { login: "lucasmontano", name: "Lucas Montano", bio: "do canal Lucas Montano" },
   { login: "omariosouto", name: "Mario Souto", bio: "Canal DevSoutinho" },
   { login: "felipefialho", name: "Felipe Fialho", bio: "Fundou a comunidade Front-End BR" },
 ];
