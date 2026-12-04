@@ -48,3 +48,32 @@ export interface FamousEntry {
   city: WrappedCity;
 }
 
+
+/** The landing hero's board in Portuguese: Brazilian devs Brazilian readers know. Bios are pt only. */
+export const HERO_BR: { login: string; name: string; bio: string }[] = [
+  { login: "josevalim", name: "José Valim", bio: "Criou o Elixir" },
+  { login: "zenorocha", name: "Zeno Rocha", bio: "Criou o Dracula, fundou o Resend" },
+  { login: "filipedeschamps", name: "Filipe Deschamps", bio: "YouTuber, criou o TabNews" },
+  { login: "akitaonrails", name: "Fabio Akita", bio: "Canal Akitando" },
+  { login: "diego3g", name: "Diego Fernandes", bio: "Cofundou a Rocketseat" },
+  { login: "gustavoguanabara", name: "Gustavo Guanabara", bio: "Criou o Curso em Vídeo" },
+  { login: "loiane", name: "Loiane Groner", bio: "Cursos grátis no Loiane Training" },
+  { login: "rafaballerini", name: "Rafaella Ballerini", bio: "Cria conteúdo de programação" },
+  { login: "maykbrito", name: "Mayk Brito", bio: "Ensina JavaScript e React" },
+  { login: "ErickWendel", name: "Erick Wendel", bio: "Ensina JavaScript, embaixador do Node.js" },
+  { login: "lucasmontano", name: "Lucas Montano", bio: "YouTuber de programação" },
+  { login: "omariosouto", name: "Mario Souto", bio: "Canal DevSoutinho" },
+  { login: "felipefialho", name: "Felipe Fialho", bio: "Fundou a comunidade Front-End BR" },
+];
+
+/** Who the hero's headline asks about, per language. */
+export const HERO_RIVAL = { en: "dhh", pt: "filipedeschamps" };
+
+/** One row of the hero board. */
+export interface HeroRow {
+  login: string;
+  name: string;
+  bio: string;
+  avatar: string;
+  n: number;
+}
