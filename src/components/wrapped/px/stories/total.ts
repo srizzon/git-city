@@ -1,5 +1,5 @@
 import {
-  BORDER, CREAM, DIM, GROUND, H, LIME, MARGIN, MONTH_NAMES, MUTED, PX, W,
+  BLEED, BORDER, CREAM, DIM, GROUND, H, LIME, MARGIN, MONTH_NAMES, MUTED, PX, W,
   clamp, fadeText, fitSize, fmt, label, outCubic, place, rnd, setSeed, textEl,
   type El, type G, tr,
 } from "../core";
@@ -24,7 +24,7 @@ function city(months: number[], heightAt: (i: number, t: number) => number) {
   return (g: G, t: number) => {
     const S = PX.S;
     g.fillStyle = "#161618";
-    g.fillRect(0, GROUND * S, W * S, (H - GROUND) * S);
+    g.fillRect(0, GROUND * S, W * S, (H + BLEED - GROUND) * S);
     g.fillStyle = BORDER;
     g.fillRect(0, GROUND * S, W * S, 3 * S);
     blds.forEach((b, i) => {
