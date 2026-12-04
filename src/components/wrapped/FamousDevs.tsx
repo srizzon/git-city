@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { normalizeLogin } from "@/lib/wrapped-shared";
+import { getMe, setMe } from "@/lib/wrapped-me";
 import { GROUPS, type FamousEntry, type Group } from "@/lib/wrapped-famous-shared";
 import { ACCENTS, FORMATS, cardsFor, renderCard, type Card } from "./px/cards";
 import { fontReady, loadAvatar, setLang, tr, type WLang } from "./px/core";
@@ -145,6 +146,9 @@ function DevSheet({ dev, accent, map, lang, onClose }: { dev: Dev; accent: numbe
   const [at, setAt] = useState(Math.max(0, cards.findIndex((c) => c.id === e.famous.cards[0])));
   const [srcs, setSrcs] = useState<string[]>([]);
   const [you, setYou] = useState("");
+  // Saved once the visitor unwrapped theirs; without it they unwrap first and compare at the end.
+  const [me, setMeState] = useState<string | null>(null);
+  useEffect(() => setMeState(getMe()), []);
 
   useEffect(() => {
     let live = true;
@@ -174,10 +178,12 @@ function DevSheet({ dev, accent, map, lang, onClose }: { dev: Dev; accent: numbe
     };
   }, [cards.length, onClose]);
 
-  function compare(ev: React.FormEvent) {
+  function unwrapFirst(ev: React.FormEvent) {
     ev.preventDefault();
-    const me = normalizeLogin(you);
-    if (me) router.push(`/wrapped/vs/${me}/${e.data.login}`);
+    const login = normalizeLogin(you);
+    if (!login) return;
+    setMe(login);
+    router.push(`/wrapped/${login}?vs=${e.data.login}`);
   }
 
   const arrow = "flex h-11 w-11 shrink-0 items-center justify-center border-[3px] border-border text-cream hover:border-cream disabled:opacity-0";
@@ -225,24 +231,35 @@ function DevSheet({ dev, accent, map, lang, onClose }: { dev: Dev; accent: numbe
           </button>
         </div>
 
-        <Link href={`/wrapped/${e.data.login}`} className="mt-6 block bg-lime py-3 text-center text-sm text-bg transition-colors hover:bg-cream">
+        {me && me !== e.data.login.toLowerCase() ? (
+          <Link href={`/wrapped/vs/${me}/${e.data.login}`} className="mt-6 block bg-lime py-3 text-center text-sm text-bg transition-colors hover:bg-cream">
+            {tr(`Compare with ${e.famous.name}`, `Comparar com ${e.famous.name}`)}
+          </Link>
+        ) : !me ? (
+          <form onSubmit={unwrapFirst} className="mt-6">
+            <p className="mb-3 text-sm leading-relaxed text-cream normal-case">
+              {tr(`To compare with ${e.famous.name}, unwrap yours first.`, `Pra comparar com ${e.famous.name}, abra o seu primeiro.`)}
+            </p>
+            <div className="flex gap-2">
+              <input
+                value={you}
+                onChange={(ev) => setYou(ev.target.value)}
+                placeholder={tr("@your-github", "@seu-github")}
+                aria-label={tr("Your GitHub username", "Seu usuário do GitHub")}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                className="min-w-0 flex-1 border-[3px] border-lime bg-bg-raised px-3 py-2.5 text-sm text-cream normal-case placeholder:text-dim focus:outline-none"
+              />
+              <button type="submit" className="shrink-0 bg-lime px-4 text-xs text-bg transition-colors hover:bg-cream">
+                {tr("Unwrap mine", "Abrir o meu")}
+              </button>
+            </div>
+          </form>
+        ) : null}
+        <Link href={`/wrapped/${e.data.login}`} className="mt-4 block text-center text-xs text-muted transition-colors hover:text-cream">
           {tr(`Watch ${e.famous.name}'s year`, `Ver o ano de ${e.famous.name}`)}
         </Link>
-        <form onSubmit={compare} className="mt-3 flex gap-2">
-          <input
-            value={you}
-            onChange={(ev) => setYou(ev.target.value)}
-            placeholder={tr("@you", "@voce")}
-            aria-label={tr("Your GitHub username", "Seu usuário do GitHub")}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            className="min-w-0 flex-1 border-[3px] border-border bg-bg-raised px-3 py-2.5 text-sm text-cream normal-case placeholder:text-dim focus:border-cream focus:outline-none"
-          />
-          <button type="submit" className="shrink-0 border-[3px] border-border px-4 text-xs text-cream hover:border-cream">
-            {tr("Compare", "Comparar")}
-          </button>
-        </form>
       </div>
     </div>
   );

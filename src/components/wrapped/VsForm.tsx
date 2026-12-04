@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { normalizeLogin } from "@/lib/wrapped-shared";
+import { getMe } from "@/lib/wrapped-me";
 
 const input =
   "min-w-0 flex-1 border-[3px] border-border bg-bg-raised px-3 py-2.5 text-sm text-cream normal-case placeholder:text-dim focus:border-cream focus:outline-none";
@@ -13,6 +14,11 @@ export default function VsForm({ initialA = "", lang = "en" }: { initialA?: stri
   const [a, setA] = useState(initialA);
   const [b, setB] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Whoever unwrapped theirs here starts on their own side.
+  useEffect(() => {
+    const me = getMe();
+    if (me && !initialA) setA(me);
+  }, [initialA]);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
