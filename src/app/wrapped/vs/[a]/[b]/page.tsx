@@ -4,11 +4,12 @@ import { notFound } from "next/navigation";
 import { getWrapped, normalizeLogin, vsResult, VS_ROWS, type WrappedData } from "@/lib/wrapped";
 import VsShareStage from "@/components/wrapped/VsShareStage";
 import VsForm from "@/components/wrapped/VsForm";
+import LangSwitch from "@/components/wrapped/LangSwitch";
 import { getWrappedLang } from "@/lib/wrapped-lang";
 
 const COPY = {
-  en: { kicker: "Head to head", winner: "Winner", takes: (l: string) => `@${l} takes it`, even: "Dead even", bestMonth: "Best month", topLang: "Top language", share: "Share the result", again: "Try another pair", rows: { contributions: "Contributions", streak: "Longest streak", active: "Active days", stars: "Stars" } },
-  pt: { kicker: "Frente a frente", winner: "Venceu", takes: (l: string) => `@${l} leva essa`, even: "Empate", bestMonth: "Melhor mês", topLang: "Linguagem top", share: "Compartilhe o resultado", again: "Comparar outra dupla", rows: { contributions: "Contribuições", streak: "Maior streak", active: "Dias ativos", stars: "Estrelas" } },
+  en: { kicker: "Head to head", winner: "Winner", takes: (l: string) => `@${l} takes it`, even: "Dead even", bestMonth: "Best month", topLang: "Top language", share: "Share the result", again: "Another pair", againSub: "Put your year next to a friend's.", home: "Git City Wrapped", city: "Explore the city", rows: { contributions: "Contributions", streak: "Longest streak", active: "Active days", stars: "Stars" } },
+  pt: { kicker: "Frente a frente", winner: "Venceu", takes: (l: string) => `@${l} leva essa`, even: "Empate", bestMonth: "Melhor mês", topLang: "Linguagem top", share: "Compartilhe o resultado", again: "Outra dupla", againSub: "Coloque seu ano do lado do de um amigo.", home: "Git City Wrapped", city: "Explorar a cidade", rows: { contributions: "Contribuições", streak: "Maior streak", active: "Dias ativos", stars: "Estrelas" } },
 };
 
 type Props = { params: Promise<{ a: string; b: string }> };
@@ -49,6 +50,8 @@ export default async function VsPage({ params }: Props) {
   const t = COPY[lang];
   const { wins, winner } = vsResult(x, y);
   const headline = winner === null ? t.even : t.takes(winner === 0 ? x.login : y.login);
+  const loc = lang === "pt" ? "pt-BR" : "en-US";
+  const show = (key: string, n: number) => (key === "streak" ? `${n}d` : key === "stars" && n >= 10000 ? new Intl.NumberFormat(loc, { notation: "compact", maximumFractionDigits: 1 }).format(n) : n.toLocaleString(loc));
   const month = (m: number) => new Intl.DateTimeFormat(lang === "pt" ? "pt-BR" : "en-US", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2000, m, 1)));
 
   const face = (d: WrappedData, i: 0 | 1) => (
@@ -65,13 +68,12 @@ export default async function VsPage({ params }: Props) {
   );
 
   return (
-    <main className="min-h-screen bg-bg pb-24 font-pixel uppercase text-warm">
-      <nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-6">
-        <Link href="/wrapped" className="text-sm text-muted transition-colors hover:text-cream">&larr; Wrapped</Link>
-        <Link href="/" className="text-xs text-muted transition-colors hover:text-cream">Git City</Link>
-      </nav>
+    <main className="min-h-screen bg-bg font-pixel uppercase text-warm">
+      <header className="mx-auto max-w-6xl px-5 pt-8 sm:px-6">
+        <Link href="/wrapped" className="text-sm text-muted transition-colors hover:text-cream">&larr; {t.home}</Link>
+      </header>
 
-      <div className="mx-auto grid max-w-6xl gap-14 border-t-[3px] border-border px-5 pt-10 sm:px-6 md:grid-cols-[minmax(0,1fr)_360px] md:gap-16">
+      <div className="mx-auto grid max-w-6xl gap-14 px-5 pt-10 sm:px-6 md:grid-cols-[minmax(0,1fr)_360px] md:gap-16 md:pt-14">
         <div className="min-w-0">
           <section className="text-center">
             <p className="text-xs tracking-widest text-muted">{t.kicker} · {x.year}</p>
@@ -94,9 +96,9 @@ export default async function VsPage({ params }: Props) {
               return (
                 <div key={r.key} className="space-y-2">
                   <div className="flex items-end justify-between gap-3">
-                    <span className={`text-2xl sm:text-3xl ${p >= q ? "text-cream" : "text-dim"}`}>{r.fmt(p)}</span>
+                    <span className={`text-2xl sm:text-3xl ${p >= q ? "text-cream" : "text-dim"}`}>{show(r.key, p)}</span>
                     <span className="pb-1 text-[11px] text-muted">{t.rows[r.key]}</span>
-                    <span className={`text-2xl sm:text-3xl ${q >= p ? "text-cream" : "text-dim"}`}>{r.fmt(q)}</span>
+                    <span className={`text-2xl sm:text-3xl ${q >= p ? "text-cream" : "text-dim"}`}>{show(r.key, q)}</span>
                   </div>
                   <div className="flex h-3 gap-1">
                     <div className={p > q ? "bg-lime" : "bg-border-light"} style={{ width: `${share}%` }} />
@@ -125,10 +127,18 @@ export default async function VsPage({ params }: Props) {
         </section>
       </div>
 
-      <section className="mx-auto mt-16 max-w-2xl border-t-[3px] border-border px-5 pt-10 sm:px-6">
-        <p className="mb-4 text-center text-xs text-muted">{t.again}</p>
-        <VsForm lang={lang} />
+      <section className="mx-auto mt-24 max-w-6xl border-t-[3px] border-border px-5 pt-14 sm:px-6">
+        <div className="max-w-xl">
+          <h2 className="text-3xl leading-tight text-cream sm:text-5xl">{t.again}</h2>
+          <p className="mt-4 mb-6 text-sm leading-relaxed text-muted normal-case sm:text-base">{t.againSub}</p>
+          <VsForm lang={lang} />
+        </div>
       </section>
+
+      <footer className="mx-auto mt-24 flex max-w-6xl items-center justify-between border-t-[3px] border-border px-5 py-6 sm:px-6">
+        <Link href="/" className="text-sm text-muted transition-colors hover:text-cream">{t.city} &rarr;</Link>
+        <LangSwitch lang={lang} />
+      </footer>
     </main>
   );
 }
