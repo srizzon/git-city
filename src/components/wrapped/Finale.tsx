@@ -4,24 +4,21 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { normalizeLogin } from "@/lib/wrapped-shared";
-import type { StoryDef } from "./px/story";
 import { tr } from "./px/core";
 
 // The end of the Wrapped, after the cards: bring someone in (compare with a friend, play in a
-// town, make a friend's Wrapped), then a way back to any chapter. Laid out in 360x640 units.
+// town, make a friend's Wrapped), then watch it again. Laid out in 360x640 units.
 
 const btn = "border-[3px] px-3 py-2 text-[11px]";
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
 export default function Finale({
   login,
-  chapters,
-  onJump,
+  onReplay,
   onCards,
 }: {
   login: string;
-  chapters: { s: StoryDef; j: number }[];
-  onJump: (j: number) => void;
+  onReplay: () => void;
   onCards: () => void;
 }) {
   const router = useRouter();
@@ -73,27 +70,14 @@ export default function Finale({
         </Link>
       </div>
 
-      <p className="mt-8 mb-2 text-[11px] text-[#8c8c9c]" style={{ letterSpacing: 1 }}>
-        {tr("Watch again", "Ver de novo")}
-      </p>
-      <div className="grid grid-cols-2 gap-2">
-        {chapters.map(({ s, j }, n) => (
-          <button key={s.id} onClick={() => onJump(j)} className={`${btn} border-[#2a2a30] text-left text-[#e8dcc8] hover:border-[#e8dcc8]`}>
-            {n + 1}. {CHAPTER_NAMES[s.id] ? tr(...CHAPTER_NAMES[s.id]) : s.id}
-          </button>
-        ))}
-        <button onClick={onCards} className={`${btn} border-[#2a2a30] text-left text-[#e8dcc8] hover:border-[#e8dcc8]`}>
+      <div className="mt-8 flex gap-2">
+        <button onClick={onReplay} className={`${btn} flex-1 border-[#2a2a30] text-[#e8dcc8] hover:border-[#e8dcc8]`}>
+          {tr("Watch again", "Ver de novo")}
+        </button>
+        <button onClick={onCards} className={`${btn} flex-1 border-[#2a2a30] text-[#e8dcc8] hover:border-[#e8dcc8]`}>
           {tr("Your cards", "Seus cards")}
         </button>
       </div>
     </div>
   );
 }
-
-const CHAPTER_NAMES: Record<string, [string, string]> = {
-  "chapter-1": ["The beginning", "O começo"],
-  "chapter-2": ["What you built", "O que você construiu"],
-  "chapter-3": ["Your rhythm", "Seu ritmo"],
-  "chapter-4": ["The people", "As pessoas"],
-  "chapter-5": ["Who you were", "Quem você foi"],
-};

@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { ChevronDown, ChevronLeft, ChevronUp } from "lucide-react";
 import type { WrappedCity, WrappedData, WrappedGame, WrappedStory } from "@/lib/wrapped-shared";
-import { BG, H, MUTED, PX, W, fontReady, loadAvatar, place, setLang, textEl, tr, type WLang } from "./px/core";
-import { makeView, type View } from "./px/view";
+import { H, PX, W, fontReady, loadAvatar, setLang, tr, type WLang } from "./px/core";
+import { makeView, type Proof } from "./px/view";
 import { cardsFor, renderCard, ACCENTS } from "./px/cards";
 import type { Motion, StoryDef } from "./px/story";
 import { playlist } from "./px/stories/index-c";
-import CardPicker, { WRAPPED_HOME, download, shareLine } from "./CardPicker";
+import CardPicker, { download } from "./CardPicker";
+import type { Card } from "./px/cards";
 import Finale from "./Finale";
 import "./px/wpx.css";
 
@@ -23,43 +25,11 @@ const SWIPE = 40;
 const EXTRAS_WAIT_MS = 25_000;
 const SLIDE = { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" };
 
+/** Seconds after a story settles before its "Next" button shows. */
+
 type Extra = { story: WrappedStory | null; game: WrappedGame | null };
 
-/** The story's last frame at 1080x1920 with the dev's handle and the link, for posting. */
-async function storyImage(story: StoryDef, v: View, img: HTMLImageElement): Promise<Blob> {
-  const keep = PX.S;
-  const host = document.createElement("div");
-  const T = 60;
-  const cv = document.createElement("canvas");
-  cv.width = W * 3;
-  cv.height = H * 3;
-  const g = cv.getContext("2d")!;
-  let m: Motion;
-  PX.S = 3;
-  try {
-    m = story.make({ v, img, host, now: () => T, openShare: () => {}, saveSummary: () => {} });
-  } finally {
-    PX.S = keep;
-  }
-  // Give other people's faces a moment to load.
-  await new Promise((r) => setTimeout(r, 700));
-  PX.S = 3;
-  try {
-    g.fillStyle = BG;
-    g.fillRect(0, 0, cv.width, cv.height);
-    m.draw(g, T);
-    const foot = place(textEl(`@${v.login} · thegitcity.com/wrapped`, 8, 0, MUTED), { cx: W / 2, bottom: H - 10 });
-    g.fillStyle = BG;
-    g.fillRect(0, (H - 26) * 3, cv.width, 26 * 3);
-    foot.real(g);
-  } finally {
-    PX.S = keep;
-    m.dispose?.();
-  }
-  return new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/png"));
-}
-
-export default function WrappedPlayer({ data, city: initialCity, lang }: { data: WrappedData; city: WrappedCity; lang: WLang }) {
+export default function WrappedPlayer({ data, city: initialCity, lang, proof }: { data: WrappedData; city: WrappedCity; lang: WLang; proof?: Proof }) {
   // The engine reads one global language; set it before any view or story is made.
   setLang(lang);
   const [city, setCity] = useState(initialCity);
@@ -101,8 +71,8 @@ export default function WrappedPlayer({ data, city: initialCity, lang }: { data:
 
   const ready = !!img && extra !== undefined;
   // Stories read the data as it was when the Wrapped opened; the picker gets the latest lot.
-  const v = useMemo(() => makeView(data, initialCity, extra?.story ?? null, extra?.game ?? null), [data, initialCity, extra, lang]); // eslint-disable-line react-hooks/exhaustive-deps
-  const vShare = useMemo(() => makeView(data, city, extra?.story ?? null, extra?.game ?? null), [data, city, extra, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const v = useMemo(() => makeView(data, initialCity, extra?.story ?? null, extra?.game ?? null, proof), [data, initialCity, extra, lang, proof]); // eslint-disable-line react-hooks/exhaustive-deps
+  const vShare = useMemo(() => makeView(data, city, extra?.story ?? null, extra?.game ?? null, proof), [data, city, extra, lang, proof]); // eslint-disable-line react-hooks/exhaustive-deps
   const stories = useMemo<StoryDef[]>(() => (ready ? playlist((s) => !s.when || s.when(v)) : []), [v, ready]);
   const PICK = stories.length, END = stories.length + 1;
 
@@ -111,9 +81,15 @@ export default function WrappedPlayer({ data, city: initialCity, lang }: { data:
   const [picked, setI] = useState(-1);
   const i = picked >= 0 ? picked : Math.max(0, want ? stories.findIndex((s) => s.id === want) : 0);
   const [k, setK] = useState(1);
-  // The story index whose share button is showing.
+  // The stage's height in stage units: 640, or taller on a phone so the page fills the screen.
+  const [hs, setHs] = useState(H);
+  const dy = (hs - H) / 2;
+  // The story whose animation is over, so its action buttons (share, next) are showing.
   const [shareAt, setShareAt] = useState(-1);
-  const [busy, setBusy] = useState(false);
+  // The open share carousel of the current story, if any.
+  const [storyCards, setStoryCards] = useState<Card[] | null>(null);
+  // A touch screen says "tap", a mouse says "click".
+  const [touch] = useState(() => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches);
   const canvas = useRef<HTMLCanvasElement>(null);
   const prev = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -121,10 +97,23 @@ export default function WrappedPlayer({ data, city: initialCity, lang }: { data:
   const clock = useRef({ t0: 0, pausedAt: 0 as number, held: 0 });
   const press = useRef<{ at: number; x: number; y: number } | null>(null);
   const dir = useRef(0);
+  // When the current page's animation is over (seconds on its clock).
+  const settleAt = useRef(0);
 
   // Fit the 360x640 stage to the screen; draw at the screen's density.
   useEffect(() => {
-    const fitStage = () => setK(Math.min(window.innerWidth / W, window.innerHeight / H, window.innerWidth >= 640 ? 1.35 : 4));
+    const fitStage = () => {
+      const w = window.innerWidth, h = window.innerHeight;
+      // A phone taller than 9:16 gets the whole screen: full width, and the 360x640 story centred in
+      // a taller stage (backgrounds bleed past it, the header and footer sit at the screen's edges).
+      if (w < 640 && h / w > H / W) {
+        setK(w / W);
+        setHs(h / (w / W));
+      } else {
+        setK(Math.min(w / W, h / H, w >= 640 ? 1.35 : 4));
+        setHs(H);
+      }
+    };
     fitStage();
     window.addEventListener("resize", fitStage);
     return () => window.removeEventListener("resize", fitStage);
@@ -149,7 +138,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang }: { data:
     PX.S = S;
     const cv = canvas.current;
     cv.width = W * S;
-    cv.height = H * S;
+    cv.height = Math.round(hs * S);
     const g = cv.getContext("2d")!;
     host.current.innerHTML = "";
     clock.current = { t0: performance.now(), pausedAt: 0, held: 0 };
@@ -163,9 +152,13 @@ export default function WrappedPlayer({ data, city: initialCity, lang }: { data:
     let raf = 0;
     let shown = false;
     const frame = () => {
+      g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, cv.width, cv.height);
+      g.setTransform(1, 0, 0, 1, 0, Math.round(dy * S));
       if (m) m.draw(g, now());
-      if (story.share && !shown && now() >= story.share) {
+      const settled = (m?.end ?? story.share ?? 2.5) + 0.4;
+      settleAt.current = settled;
+      if (!shown && now() >= settled) {
         shown = true;
         setShareAt(i);
       }
@@ -178,16 +171,18 @@ export default function WrappedPlayer({ data, city: initialCity, lang }: { data:
       m?.dispose?.();
       el.innerHTML = "";
     };
-  }, [i, img, k, stories, v, now, saveSummary, PICK, ready]);
+  }, [i, img, k, hs, dy, stories, v, now, saveSummary, PICK, ready]);
 
   // The vertical page turn: the last frame slides away while the new screen slides in.
   useEffect(() => {
     const d = dir.current;
     if (!d || !stage.current) return;
     dir.current = 0;
+    // A story that continues the one before it starts from that frame: no page turn.
+    if (d > 0 && stories[i]?.continues) return;
     stage.current.animate([{ transform: `translateY(${d * 100}%)` }, { transform: "translateY(0)" }], SLIDE);
     prev.current?.animate([{ transform: "translateY(0)", opacity: 1 }, { transform: `translateY(${-d * 100}%)`, opacity: 1 }], { ...SLIDE, fill: "forwards" });
-  }, [i]);
+  }, [i, stories]);
 
   const go = useCallback(
     (n: number) => {
@@ -195,7 +190,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang }: { data:
       if (to === i) return;
       // Keep the frame on screen so it can slide out.
       const p = prev.current, c = canvas.current;
-      if (p && c && i < PICK) {
+      if (p && c && i < PICK && !(to === i + 1 && stories[to]?.continues)) {
         p.width = c.width;
         p.height = c.height;
         p.getContext("2d")!.drawImage(c, 0, 0);
@@ -203,14 +198,16 @@ export default function WrappedPlayer({ data, city: initialCity, lang }: { data:
         p.getContext("2d")!.clearRect(0, 0, p.width, p.height);
       }
       dir.current = to > i ? 1 : -1;
+      setStoryCards(null);
       setI(to);
     },
-    [i, END, PICK],
+    [i, END, PICK, stories],
   );
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (!ready || (e.target as HTMLElement)?.tagName === "INPUT") return;
+      if (storyCards) return; // the story's share carousel is open: its own keys
       if (i === PICK && (e.key === "ArrowRight" || e.key === "ArrowLeft")) return; // the picker's own keys
       if (["ArrowDown", "ArrowRight", " ", "PageDown"].includes(e.key)) {
         e.preventDefault();
@@ -223,12 +220,12 @@ export default function WrappedPlayer({ data, city: initialCity, lang }: { data:
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [i, go, ready, PICK]);
+  }, [i, go, ready, PICK, storyCards]);
 
   // Mouse wheel / trackpad: one page per gesture.
   const wheelAt = useRef(0);
   function wheel(e: React.WheelEvent) {
-    if (!ready || Math.abs(e.deltaY) < 24 || performance.now() - wheelAt.current < 700) return;
+    if (!ready || storyCards || Math.abs(e.deltaY) < 24 || performance.now() - wheelAt.current < 700) return;
     wheelAt.current = performance.now();
     go(i + (e.deltaY > 0 ? 1 : -1));
   }
@@ -252,100 +249,98 @@ export default function WrappedPlayer({ data, city: initialCity, lang }: { data:
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     if (Math.abs(dy) > SWIPE && Math.abs(dy) > Math.abs(dx)) return go(i + (dy < 0 ? 1 : -1));
     if (i >= PICK || performance.now() - p.at > HOLD_MS) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    go(i + (e.clientX - rect.left < rect.width / 3 ? -1 : 1));
+    // A tap while the page still animates finishes it; once it has settled, a tap goes on. Taps never
+    // go back: that's the ‹ button (or a swipe down).
+    if (shareAt !== i) {
+      const c = clock.current;
+      c.t0 = performance.now() - c.held - settleAt.current * 1000;
+      return;
+    }
+    go(i + 1);
   }
   function cancel() {
     resume();
     press.current = null;
   }
 
-  async function shareStory() {
-    if (busy || !img) return;
-    setBusy(true);
-    try {
-      const story = stories[i];
-      const blob = await storyImage(story, v, img);
-      const name = `git-city-wrapped-${v.login}-${story.id}.png`;
-      const file = new File([blob], name, { type: "image/png" });
-      const payload = { files: [file], text: `${shareLine(v)} ${WRAPPED_HOME}` };
-      if (navigator.canShare?.(payload)) await navigator.share(payload).catch(() => {});
-      else download(blob, name);
-    } finally {
-      setBusy(false);
-    }
+  // Share opens the story's own Instagram cards (Spotify's sheet): each story designs its own, in
+  // every accent colour. A story without cards has no share button.
+  function shareStory() {
+    const own = stories[i]?.cards?.(vShare) ?? [];
+    if (own.length) setStoryCards(own);
   }
 
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const story = i < PICK ? stories[i] : null;
+  const shareable = !!story?.share && (!story.shareIf || story.shareIf(v)) && !!story.cards?.(vShare).length;
 
   return (
     <main className="flex min-h-[100dvh] items-center justify-center bg-[#0d0d0f] sm:bg-[#060607]" onWheel={wheel}>
-      <div style={{ width: W * k, height: H * k }} className="relative overflow-hidden">
+      <div style={{ width: W * k, height: hs * k }} className="relative overflow-hidden">
         {/* The frame that slides out. */}
-        <canvas ref={prev} className="pointer-events-none absolute left-0 top-0" style={{ width: W * k, height: H * k, transform: "translateY(-100%)" }} />
+        <canvas ref={prev} className="pointer-events-none absolute left-0 top-0" style={{ width: W * k, height: hs * k, transform: "translateY(-100%)" }} />
         <div ref={stage} className="absolute inset-0">
           <div
             className="wpx absolute left-0 top-0 touch-none select-none bg-[#0d0d0f]"
-            style={{ width: W, height: H, transform: `scale(${k})`, transformOrigin: "0 0", cursor: "pointer" }}
+            style={{ width: W, height: hs, transform: `scale(${k})`, transformOrigin: "0 0", cursor: "pointer" }}
             onPointerDown={down}
             onPointerUp={up}
             onPointerCancel={cancel}
             onPointerLeave={cancel}
             onContextMenu={(e) => e.preventDefault()}
           >
-            <canvas ref={canvas} className="absolute inset-0" style={{ width: W, height: H, display: i < PICK ? "block" : "none" }} />
-            <div ref={host} className="wpx absolute inset-0" />
+            <canvas ref={canvas} className="absolute left-0 top-0" style={{ width: W, height: hs, display: i < PICK ? "block" : "none" }} />
+            <div ref={host} className="wpx absolute left-0" style={{ top: dy, width: W, height: H }} />
             {!ready && <Loading />}
-            {ready && i === PICK && img && <CardPicker v={vShare} img={img} onBack={() => go(PICK - 1)} />}
-            {ready && i === END && (
-              <Finale
-                login={data.login}
-                chapters={stories.map((s, j) => ({ s, j })).filter(({ s }) => s.chapter)}
-                onJump={(j) => go(j)}
-                onCards={() => go(PICK)}
-              />
-            )}
-            {/* Where you are: one tick per story down the right edge. */}
-            {ready && (
-              <div className="pointer-events-none absolute flex flex-col gap-[3px]" style={{ right: 6, top: 120, height: 400, zIndex: 40 }}>
-                {[...stories.map((s) => s.id), "cards", "end"].map((id, j) => (
-                  <i key={id} style={{ flex: 1, width: 3, background: j === i ? "#e8dcc8" : j < i ? "#5a5a64" : "#2a2a30" }} />
-                ))}
+            <div className="wpx-grain pointer-events-none absolute inset-0" style={{ zIndex: 39 }} />
+            {/* The share carousel and the end page are laid out on the 640 stage, centred on a tall phone. */}
+            {ready && (i >= PICK || storyCards) && <div className="absolute inset-0 z-20 bg-[#0d0d0f]" />}
+            <div className="absolute left-0 z-20" style={{ top: dy, width: W, height: H, pointerEvents: ready && (i >= PICK || storyCards) ? "auto" : "none" }}>
+              {ready && i === PICK && img && <CardPicker v={vShare} img={img} dy={dy} onBack={() => go(PICK - 1)} />}
+              {ready && i < PICK && img && storyCards && <CardPicker v={vShare} img={img} dy={dy} list={storyCards} onBack={() => setStoryCards(null)} />}
+              {ready && i === END && <Finale login={data.login} onReplay={() => go(0)} onCards={() => go(PICK)} />}
+            </div>
+            {/* The same chrome on every page, like Spotify's. Header: back to the previous page on the left,
+                the Git City mark in the middle. Footer, once the page settles: share (when the page has a card) and,
+                under it, the blinking "Tap to continue" the opening taught. On desktop back is the arrow
+                beside the frame (wpx.css hides the header one). */}
+            {ready && !storyCards && i !== PICK && (
+              <div className="wpx-head">
+                {i > 0 && (
+                  <button onPointerDown={stop} onPointerUp={stop} onClick={() => go(i - 1)} aria-label={tr("Previous", "Anterior")} className="wpx-head-back">
+                    <ChevronLeft size={16} aria-hidden />
+                  </button>
+                )}
+                <span className="wpx-head-mark">
+                  <b className="text-[#e8dcc8]">Git</b> <b className="text-[#c8e64a]">City</b>
+                </span>
               </div>
             )}
-            {story?.share && shareAt === i && (
-              <button
-                onPointerDown={stop}
-                onPointerUp={stop}
-                onClick={shareStory}
-                className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap !border-[3px] !border-[#e8dcc8] !bg-[#e8dcc8] !px-3 !py-1.5 !text-[11px] !text-[#0d0d0f]"
-                style={{ bottom: 12, zIndex: 41, letterSpacing: 1 }}
-              >
-                {busy ? "..." : tr("Share this story", "Compartilhar este story")}
-              </button>
-            )}
-            {ready && i > 0 && i < END && (
-              <button
-                onPointerDown={stop}
-                onPointerUp={stop}
-                onClick={() => go(i + 1)}
-                aria-label={tr("Next", "Próximo")}
-                className="absolute !border-0 !bg-transparent !p-0 text-[16px] text-[#8c8c9c]"
-                style={{ right: 14, bottom: 14, zIndex: 41 }}
-              >
-                &darr;
-              </button>
+            {ready && i < PICK && !storyCards && (
+              <div className="wpx-foot">
+                {shareable && shareAt === i && (
+                  <div key={`s${i}`} className="wpx-foot-share">
+                    <button onPointerDown={stop} onPointerUp={stop} onClick={shareStory}>
+                      {tr("Share", "Compartilhar")}
+                    </button>
+                  </div>
+                )}
+                {shareAt === i && (
+                  <p key={`t${i}`} className="wpx-foot-tap">
+                    {i === 0 ? (touch ? tr("Tap to start", "Toque para começar") : tr("Click to start", "Clique para começar")) : touch ? tr("Tap to continue", "Toque para continuar") : tr("Click to continue", "Clique para continuar")}
+                  </p>
+                )}
+              </div>
             )}
           </div>
         </div>
       </div>
       <div className="ml-5 hidden flex-col items-center gap-3 sm:flex">
-        <button onClick={() => go(i - 1)} aria-label={tr("Previous", "Anterior")} disabled={!ready || i === 0} className="flex h-11 w-11 items-center justify-center border-[3px] border-border font-pixel text-cream hover:border-cream disabled:opacity-0">
-          &uarr;
+        <button onClick={() => go(i - 1)} aria-label={tr("Previous", "Anterior")} disabled={!ready || i === 0} className="flex h-11 w-11 items-center justify-center border-[3px] border-[#3a3a44] text-cream hover:border-cream disabled:opacity-0">
+          <ChevronUp size={16} aria-hidden />
         </button>
-        <button onClick={() => go(i + 1)} aria-label={tr("Next", "Próximo")} disabled={!ready || i >= END} className="flex h-11 w-11 items-center justify-center border-[3px] border-border font-pixel text-cream hover:border-cream disabled:opacity-0">
-          &darr;
+        <button onClick={() => go(i + 1)} aria-label={tr("Next", "Próximo")} disabled={!ready || i >= END} className={`flex h-11 w-11 items-center justify-center border-[3px] text-cream hover:border-cream disabled:opacity-0 ${ready && shareAt === i ? "border-cream" : "border-[#3a3a44]"}`}>
+          <ChevronDown size={16} aria-hidden />
         </button>
       </div>
       <Link href="/wrapped" className="sr-only">
@@ -359,6 +354,11 @@ export default function WrappedPlayer({ data, city: initialCity, lang }: { data:
 function Loading() {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-6">
+      {/* The Git City mark, as on the app icon: GIT in cream over CITY in lime. */}
+      <div className="mb-4 flex flex-col items-center gap-2 font-bold leading-none" style={{ fontSize: 24, letterSpacing: 6, paddingLeft: 6 }}>
+        <span className="text-[#e8dcc8]">Git</span>
+        <span className="text-[#c8e64a]">City</span>
+      </div>
       <div className="grid gap-[3px]" style={{ gridTemplateColumns: "repeat(13, 10px)" }}>
         {Array.from({ length: 91 }, (_, j) => (
           <i key={j} className="wpx-load block h-[10px] w-[10px]" style={{ animationDelay: `${(j % 13) * 0.09 + Math.floor(j / 13) * 0.03}s` }} />

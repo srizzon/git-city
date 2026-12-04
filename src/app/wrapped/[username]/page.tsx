@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getWrapped, normalizeLogin, WrappedError, compact } from "@/lib/wrapped";
 import WrappedPlayer from "@/components/wrapped/WrappedPlayer";
-import { getWrappedCity } from "@/lib/wrapped-building";
+import { getWrappedCity, getWrappedProof } from "@/lib/wrapped-building";
 import { getWrappedLang } from "@/lib/wrapped-lang";
 
 type Props = { params: Promise<{ username: string }> };
@@ -37,6 +37,15 @@ export default async function WrappedPage({ params }: Props) {
   if (!login) notFound();
   const data = await load(login);
   if (!data) notFound();
-  const [city, lang] = await Promise.all([getWrappedCity(data.login).catch(() => ({ resident: null, lot: null })), getWrappedLang()]);
-  return <WrappedPlayer data={data} city={city} lang={lang} />;
+  const [city, lang, got] = await Promise.all([
+    getWrappedCity(data.login).catch(() => ({ resident: null, lot: null })),
+    getWrappedLang(),
+    getWrappedProof(data.year).catch(() => null),
+  ]);
+  // The opening counts the devs who unwrapped and shows the latest faces, never the dev's own.
+  const proof = {
+    total: got?.total ?? 0,
+    faces: (got?.latest ?? []).filter((f) => f.login !== data.login.toLowerCase() && f.avatar_url).map((f) => f.avatar_url!),
+  };
+  return <WrappedPlayer data={data} city={city} lang={lang} proof={proof} />;
 }

@@ -1,7 +1,8 @@
 "use client";
 
+import { ChevronLeft } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ACCENTS, FORMATS, cardsFor, renderCard, type FormatId } from "./px/cards";
+import { ACCENTS, FORMATS, cardsFor, renderCard, type Card, type FormatId } from "./px/cards";
 import { loadBayMap, type BayMap } from "./px/bay-map";
 import type { View } from "./px/view";
 import { fmt, tr } from "./px/core";
@@ -38,7 +39,8 @@ export function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-export default function CardPicker({ v, img, onBack }: { v: View; img: HTMLImageElement; onBack: () => void }) {
+/** `list`: a story's own cards (its Share button); without it, the end-of-Wrapped cards. */
+export default function CardPicker({ v, img, onBack, list, dy = 0 }: { v: View; img: HTMLImageElement; onBack: () => void; list?: Card[]; /** How far the 640 stage sits below the screen's top on a tall phone: the header and footer stay on the screen's edges. */ dy?: number }) {
   const [map, setMap] = useState<BayMap | null>(null);
   const [ci, setCi] = useState(0);
   const [ai, setAi] = useState(0);
@@ -52,7 +54,16 @@ export default function CardPicker({ v, img, onBack }: { v: View; img: HTMLImage
     loadBayMap().then(setMap).catch(() => setMap(null));
   }, [v.lot]);
 
-  const cards = useMemo(() => cardsFor(v, !!map), [v, map]);
+  const cards = useMemo(() => list ?? cardsFor(v, !!map), [list, v, map]);
+  // Cards that draw other people's avatars redraw once those have loaded.
+  const [loaded, setLoaded] = useState(0);
+  useEffect(() => {
+    let live = true;
+    Promise.all(cards.map((c) => c.ready)).then(() => live && setLoaded((n) => n + 1));
+    return () => {
+      live = false;
+    };
+  }, [cards]);
   const at = Math.min(ci, cards.length - 1);
   const acc = ACCENTS[ai][1];
   const F = FORMATS.find((f) => f.id === fi)!;
@@ -61,7 +72,7 @@ export default function CardPicker({ v, img, onBack }: { v: View; img: HTMLImage
   const step = cw + 16;
 
   // Thumbnails at screen density, redrawn when the colour, format or map changes.
-  const thumbs = useMemo(() => cards.map((c) => renderCard(c, { v, img, acc, map }, fi, 2).toDataURL()), [cards, v, img, acc, map, fi]);
+  const thumbs = useMemo(() => cards.map((c) => renderCard(c, { v, img, acc, map }, fi, 2).toDataURL()), [cards, v, img, acc, map, fi, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const full = () => toBlob(renderCard(cards[at], { v, img, acc, map }, fi, EXPORT_SCALE));
   const fileName = `git-city-wrapped-${v.login}-${cards[at].id}-${fi}.png`;
@@ -115,7 +126,7 @@ export default function CardPicker({ v, img, onBack }: { v: View; img: HTMLImage
         if (Math.abs(dx) > 30) setCi((c) => Math.max(0, Math.min(cards.length - 1, c + (dx < 0 ? 1 : -1))));
       }}
     >
-      <div className="absolute left-0 right-0 flex justify-center gap-2" style={{ top: 28 }}>
+      <div className="absolute left-0 right-0 flex justify-center gap-2" style={{ top: 21 - dy }}>
         {FORMATS.map((f) => (
           <button
             key={f.id}
@@ -127,8 +138,8 @@ export default function CardPicker({ v, img, onBack }: { v: View; img: HTMLImage
           </button>
         ))}
       </div>
-      <button onClick={onBack} aria-label={tr("Back to the stories", "Voltar aos stories")} className="absolute !border-0 !bg-transparent !p-0 text-[#8c8c9c]" style={{ top: 34, left: 10, fontSize: 14 }}>
-        &larr;
+      <button onClick={onBack} aria-label={tr("Back", "Voltar")} className="absolute flex items-center !border-0 !bg-transparent !p-0 text-[#8c8c9c] hover:text-[#e8dcc8]" style={{ top: 20 - dy, left: 36, width: 32, height: 32 }}>
+        <ChevronLeft size={16} aria-hidden />
       </button>
 
       {cards.map((c, i) => {
@@ -177,7 +188,7 @@ export default function CardPicker({ v, img, onBack }: { v: View; img: HTMLImage
           />
         ))}
       </div>
-      <div className="share on">
+      <div className="share on" style={{ top: 576 + dy }}>
         <button className="main" onClick={share} disabled={busy}>
           {busy ? "..." : tr("Share", "Compartilhar")}
         </button>
