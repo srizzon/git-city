@@ -15,18 +15,18 @@ const COPY = {
   en: {
     title: `Git City Wrapped ${WRAPPED_YEAR} · Your year in code`,
     description: "Type a GitHub username and watch your year in code as a story, then share it as a card.",
-    back: "City",
+    back: "Explore the city",
     bookTitle: `Famous devs' ${WRAPPED_YEAR}`,
-    bookSub: "Real numbers, straight from GitHub. Tap one to see all their cards.",
+    bookSub: "Real numbers, straight from GitHub. Tap one to put your year next to theirs.",
     vsTitle: "Head to head",
     vsSub: "Put your year next to a friend's.",
   },
   pt: {
     title: `Git City Wrapped ${WRAPPED_YEAR} · Seu ano em código`,
     description: "Digite um usuário do GitHub e veja seu ano em código como um story. Depois compartilhe como card.",
-    back: "Cidade",
+    back: "Explorar a cidade",
     bookTitle: `O ${WRAPPED_YEAR} dos famosos`,
-    bookSub: "Números reais, direto do GitHub. Toque em um pra ver todos os cards.",
+    bookSub: "Números reais, direto do GitHub. Toque em um pra comparar com o seu ano.",
     vsTitle: "Frente a frente",
     vsSub: "Coloque seu ano do lado do de um amigo.",
   },
@@ -49,13 +49,8 @@ export default async function WrappedHome() {
   const t = COPY[lang];
 
   return (
-    <main className="min-h-screen bg-bg pb-24 font-pixel uppercase text-warm">
-      <nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-6">
-        <Link href="/" className="text-sm text-muted transition-colors hover:text-cream">&larr; {t.back}</Link>
-        <LangSwitch lang={lang} />
-      </nav>
-
-      <DotGlow className="border-t-[3px] border-border">
+    <main className="min-h-screen bg-bg font-pixel uppercase text-warm">
+      <DotGlow>
         <HeroBoard lang={lang} rows={board} />
       </DotGlow>
 
@@ -82,6 +77,11 @@ export default async function WrappedHome() {
           <VsForm lang={lang} />
         </div>
       </section>
+
+      <footer className="mx-auto mt-24 flex max-w-6xl items-center justify-between border-t-[3px] border-border px-5 py-6 sm:px-6">
+        <Link href="/" className="text-sm text-muted transition-colors hover:text-cream">{t.back} &rarr;</Link>
+        <LangSwitch lang={lang} />
+      </footer>
     </main>
   );
 }
