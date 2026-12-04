@@ -69,10 +69,10 @@ export function vsCards(x: WrappedData, y: WrappedData): Card[] {
       const head = text(h, fitIn(h, MAXW, [16, 12], "bold"), CREAM, { top: s.bottom + 16 }, "bold");
       head.draw(g);
       const rows: [string, (d: WrappedData) => number, (n: number) => string][] = [
-        [tr("Contributions", "Contribuições"), (d) => d.contributions, (n) => compact(n)],
+        [tr("Contributions", "Contribuições"), (d) => d.contributions, (n) => (n >= 100000 ? compact(n) : fmt(n))],
         [tr("Longest streak", "Maior streak"), (d) => d.longestStreak, (n) => `${n}d`],
         [tr("Active days", "Dias ativos"), (d) => d.activeDays, (n) => String(n)],
-        [tr("Stars", "Estrelas"), (d) => d.stars, (n) => compact(n)],
+        [tr("Stars", "Estrelas"), (d) => d.stars, (n) => (n >= 10000 ? compact(n) : fmt(n))],
       ];
       let ry = head.bottom + 32;
       rows.forEach(([label, get, show]) => {
