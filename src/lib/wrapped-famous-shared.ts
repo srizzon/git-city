@@ -2,11 +2,13 @@ import type { WrappedCity, WrappedData, WrappedGame, WrappedStory } from "@/lib/
 
 // The landing's famous devs (safe for the client): who they are and their groups.
 
-export type Group = "tools" | "web" | "ai" | "creators";
+/** "br": Brazilian devs, shown only to Portuguese readers. */
+export type Group = "br" | "tools" | "web" | "ai" | "creators";
 /** The carousel's tabs: everyone first, then each group. */
 export type Tab = "all" | Group;
 export const GROUPS: { id: Tab; en: string; pt: string }[] = [
   { id: "all", en: "All", pt: "Todos" },
+  { id: "br", en: "Brazil", pt: "Brasil" },
   { id: "tools", en: "Languages & tools", pt: "Linguagens e ferramentas" },
   { id: "web", en: "Web", pt: "Web" },
   { id: "ai", en: "AI", pt: "IA" },
@@ -43,9 +45,21 @@ export const FAMOUS: Famous[] = [
   { login: "antirez", group: "tools", name: "antirez", bio: { en: "Created Redis", pt: "Criou o Redis" }, cards: ["place", "total"] },
   { login: "karpathy", group: "ai", name: "Andrej Karpathy", bio: { en: "Co-founded OpenAI, led AI at Tesla", pt: "Cofundou a OpenAI, liderou a IA da Tesla" }, cards: ["hit", "total"] },
   { login: "bcherny", group: "ai", name: "Boris Cherny", bio: { en: "Created Claude Code", pt: "Criou o Claude Code" }, cards: ["vibe", "total"] },
+  { login: "akitaonrails", group: "br", name: "Fabio Akita", bio: { en: "Makes the Akitando channel", pt: "Faz o canal Akitando" }, cards: ["vibe", "total"] },
+  { login: "filipedeschamps", group: "br", name: "Filipe Deschamps", bio: { en: "YouTuber, made TabNews", pt: "YouTuber, criou o TabNews" }, cards: ["dev-card", "total"] },
+  { login: "rafaballerini", group: "br", name: "Rafaella Ballerini", bio: { en: "Makes coding content", pt: "Cria conteúdo de programação" }, cards: ["streak", "total"] },
+  { login: "diego3g", group: "br", name: "Diego Fernandes", bio: { en: "Co-founded Rocketseat", pt: "Cofundou a Rocketseat" }, cards: ["streak", "total"] },
+  { login: "josevalim", group: "br", name: "José Valim", bio: { en: "Created Elixir", pt: "Criou o Elixir" }, cards: ["hit", "total"] },
+  { login: "maykbrito", group: "br", name: "Mayk Brito", bio: { en: "Teaches at Rocketseat", pt: "Ensina na Rocketseat" }, cards: ["language", "total"] },
+  { login: "lucasmontano", group: "br", name: "Lucas Montano", bio: { en: "Makes the Lucas Montano channel", pt: "Faz o canal Lucas Montano" }, cards: ["vibe", "total"] },
+  { login: "omariosouto", group: "br", name: "Mario Souto", bio: { en: "Makes the DevSoutinho channel", pt: "Faz o canal DevSoutinho" }, cards: ["place", "total"] },
+  { login: "loiane", group: "br", name: "Loiane Groner", bio: { en: "Free coding courses and articles", pt: "Cursos e artigos gratuitos de programação" }, cards: ["language", "total"] },
+  { login: "felipefialho", group: "br", name: "Felipe Fialho", bio: { en: "Founded Frontend Brasil", pt: "Fundou o Frontend Brasil" }, cards: ["place", "total"] },
 ];
 
 /** The "All" tab's order: the best-known devs with the best-looking cards first; the rest follow in list order. */
+/** Portuguese readers' "Todos": Brazilian devs first, mixed with the best-known ones. */
+export const FEATURED_PT = ["akitaonrails", "ThePrimeagen", "filipedeschamps", "t3dotgg", "rafaballerini", "dhh", "diego3g", "matz", "josevalim", "taylorotwell", "lucasmontano", "antfu", "maykbrito", "karpathy", "omariosouto", "geohot", "loiane", "kentcdodds", "felipefialho"];
 export const FEATURED = ["ThePrimeagen", "t3dotgg", "dhh", "matz", "taylorotwell", "antfu", "karpathy", "geohot", "kentcdodds", "shadcn", "mitchellh", "simonw", "Rich-Harris", "ggerganov"];
 
 export interface FamousEntry {

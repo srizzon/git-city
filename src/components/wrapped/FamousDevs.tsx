@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { normalizeLogin } from "@/lib/wrapped-shared";
 import { getMe, setMe } from "@/lib/wrapped-me";
-import { FAMOUS, FEATURED, GROUPS, type FamousEntry, type Tab } from "@/lib/wrapped-famous-shared";
+import { FAMOUS, FEATURED, FEATURED_PT, GROUPS, type FamousEntry, type Tab } from "@/lib/wrapped-famous-shared";
 import { ACCENTS, FORMATS, renderCard, type Card } from "./px/cards";
 import { playlist } from "./px/stories/index-c";
 import { fontReady, loadAvatar, setLang, tr, type WLang } from "./px/core";
@@ -61,7 +61,7 @@ export default function FamousDevs({ entries, lang }: { entries: FamousEntry[]; 
   setLang(lang);
   const devs = useMemo<Dev[]>(
     () =>
-      entries.map((cached) => {
+      entries.filter((c) => lang === "pt" || c.famous.group !== "br").map((cached) => {
         // Who they are and which card they lead with come from the list in code, not the 6-hour cache.
         const e = { ...cached, famous: FAMOUS.find((f) => f.login === cached.famous.login) ?? cached.famous };
         const v = makeView(e.data, e.city, e.story, e.game);
@@ -78,12 +78,13 @@ export default function FamousDevs({ entries, lang }: { entries: FamousEntry[]; 
   const row = useRef<HTMLOListElement>(null);
   const shown = useMemo(() => {
     if (group !== "all") return devs.filter((d) => d.e.famous.group === group);
+    const order = lang === "pt" ? FEATURED_PT : FEATURED;
     const rank = (d: Dev) => {
-      const i = FEATURED.indexOf(d.e.data.login);
-      return i < 0 ? FEATURED.length : i;
+      const i = order.indexOf(d.e.data.login);
+      return i < 0 ? order.length : i;
     };
     return [...devs].sort((a, b) => rank(a) - rank(b));
-  }, [devs, group]);
+  }, [devs, group, lang]);
   // Each tile's card, chosen along the row so the same story doesn't show twice close together.
   const tileAt = useMemo(() => {
     const out: number[] = [];

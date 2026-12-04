@@ -40,7 +40,7 @@ export const getFamous = unstable_cache(
       return { ...e, story, game };
     });
   },
-  ["wrapped-famous-v4"],
+  ["wrapped-famous-v5"],
   { revalidate: 60 * 60 * 6 },
 );
 
