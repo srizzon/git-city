@@ -12,6 +12,7 @@ import { playlist } from "./px/stories/index-c";
 import CardPicker, { download } from "./CardPicker";
 import type { Card } from "./px/cards";
 import Finale from "./Finale";
+import { useWrappedViewer } from "./useWrappedLive";
 import "./px/wpx.css";
 
 // The Wrapped: full-screen pixel stories on a 360x640 stage, paged vertically. Swipe up (or tap
@@ -32,6 +33,8 @@ type Extra = { story: WrappedStory | null; game: WrappedGame | null };
 export default function WrappedPlayer({ data, city: initialCity, lang, proof }: { data: WrappedData; city: WrappedCity; lang: WLang; proof?: Proof }) {
   // The engine reads one global language; set it before any view or story is made.
   setLang(lang);
+  // Counts this player on the landing's "unwrapping right now".
+  useWrappedViewer(data.login);
   const [city, setCity] = useState(initialCity);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   // undefined while loading; null when the extras failed or took too long.
