@@ -1,4 +1,4 @@
-import type { WrappedCity, WrappedData } from "@/lib/wrapped-shared";
+import type { WrappedCity, WrappedData, WrappedGame, WrappedStory } from "@/lib/wrapped-shared";
 
 // The landing's famous devs (safe for the client): who they are and their groups.
 
@@ -15,55 +15,63 @@ export interface Famous {
   group: Group;
   name: string;
   bio: { en: string; pt: string };
-  /** The card that shows on their tile: the first of these they have. */
+  /** The story whose share card shows on their tile: the first of these they have. */
   cards: string[];
 }
 
 export const FAMOUS: Famous[] = [
-  { login: "dhh", group: "tools", name: "DHH", bio: { en: "Created Ruby on Rails", pt: "Criou o Ruby on Rails" }, cards: ["tiles"] },
-  { login: "matz", group: "tools", name: "Matz", bio: { en: "Created Ruby", pt: "Criou o Ruby" }, cards: ["calendar"] },
-  { login: "shadcn", group: "web", name: "shadcn", bio: { en: "Made shadcn/ui", pt: "Criou o shadcn/ui" }, cards: ["duel", "tiles"] },
-  { login: "taylorotwell", group: "tools", name: "Taylor Otwell", bio: { en: "Created Laravel", pt: "Criou o Laravel" }, cards: ["receipt"] },
-  { login: "antfu", group: "web", name: "Anthony Fu", bio: { en: "Vue, Vite and Nuxt core team; made Vitest", pt: "Time do Vue, Vite e Nuxt; criou o Vitest" }, cards: ["tiles"] },
-  { login: "mitchellh", group: "tools", name: "Mitchell Hashimoto", bio: { en: "Co-founded HashiCorp, now makes Ghostty", pt: "Cofundou a HashiCorp, hoje faz o Ghostty" }, cards: ["duel", "summary"] },
-  { login: "ThePrimeagen", group: "creators", name: "ThePrimeagen", bio: { en: "Streamer, ex-Netflix engineer", pt: "Streamer, ex-engenheiro da Netflix" }, cards: ["duel", "summary"] },
-  { login: "simonw", group: "ai", name: "Simon Willison", bio: { en: "Co-created Django, makes Datasette", pt: "Cocriou o Django, faz o Datasette" }, cards: ["receipt"] },
-  { login: "kentcdodds", group: "creators", name: "Kent C. Dodds", bio: { en: "Made Testing Library, teaches Epic React", pt: "Criou o Testing Library, ensina Epic React" }, cards: ["summary"] },
-  { login: "t3dotgg", group: "creators", name: "Theo", bio: { en: "YouTuber, makes T3 Chat", pt: "YouTuber, faz o T3 Chat" }, cards: ["tiles"] },
-  { login: "Jarred-Sumner", group: "tools", name: "Jarred Sumner", bio: { en: "Created Bun", pt: "Criou o Bun" }, cards: ["calendar"] },
-  { login: "ggerganov", group: "ai", name: "Georgi Gerganov", bio: { en: "Made llama.cpp: LLMs on your laptop", pt: "Criou o llama.cpp: LLMs no seu notebook" }, cards: ["duel", "receipt"] },
-  { login: "tannerlinsley", group: "web", name: "Tanner Linsley", bio: { en: "Made TanStack", pt: "Criou o TanStack" }, cards: ["summary"] },
-  { login: "Rich-Harris", group: "web", name: "Rich Harris", bio: { en: "Created Svelte", pt: "Criou o Svelte" }, cards: ["tiles"] },
-  { login: "geohot", group: "ai", name: "George Hotz", bio: { en: "First iPhone jailbreak, now tinygrad", pt: "Primeiro jailbreak do iPhone, hoje tinygrad" }, cards: ["tiles"] },
-  { login: "mrdoob", group: "web", name: "Mr.doob", bio: { en: "Created three.js", pt: "Criou o three.js" }, cards: ["calendar"] },
-  { login: "wesbos", group: "creators", name: "Wes Bos", bio: { en: "Teaches JavaScript, co-hosts Syntax", pt: "Ensina JavaScript, apresenta o Syntax" }, cards: ["duel", "tiles"] },
-  { login: "antirez", group: "tools", name: "antirez", bio: { en: "Created Redis", pt: "Criou o Redis" }, cards: ["summary"] },
-  { login: "karpathy", group: "ai", name: "Andrej Karpathy", bio: { en: "Co-founded OpenAI, led AI at Tesla", pt: "Cofundou a OpenAI, liderou a IA da Tesla" }, cards: ["summary"] },
-  { login: "bcherny", group: "ai", name: "Boris Cherny", bio: { en: "Created Claude Code", pt: "Criou o Claude Code" }, cards: ["calendar"] },
+  { login: "dhh", group: "tools", name: "DHH", bio: { en: "Created Ruby on Rails", pt: "Criou o Ruby on Rails" }, cards: ["total"] },
+  { login: "matz", group: "tools", name: "Matz", bio: { en: "Created Ruby", pt: "Criou o Ruby" }, cards: ["streak", "total"] },
+  { login: "shadcn", group: "web", name: "shadcn", bio: { en: "Made shadcn/ui", pt: "Criou o shadcn/ui" }, cards: ["hit", "total"] },
+  { login: "taylorotwell", group: "tools", name: "Taylor Otwell", bio: { en: "Created Laravel", pt: "Criou o Laravel" }, cards: ["language", "total"] },
+  { login: "antfu", group: "web", name: "Anthony Fu", bio: { en: "Vue, Vite and Nuxt core team; made Vitest", pt: "Time do Vue, Vite e Nuxt; criou o Vitest" }, cards: ["place", "total"] },
+  { login: "mitchellh", group: "tools", name: "Mitchell Hashimoto", bio: { en: "Co-founded HashiCorp, now makes Ghostty", pt: "Cofundou a HashiCorp, hoje faz o Ghostty" }, cards: ["vibe", "total"] },
+  { login: "ThePrimeagen", group: "creators", name: "ThePrimeagen", bio: { en: "Streamer, ex-Netflix engineer", pt: "Streamer, ex-engenheiro da Netflix" }, cards: ["streak", "total"] },
+  { login: "simonw", group: "ai", name: "Simon Willison", bio: { en: "Co-created Django, makes Datasette", pt: "Cocriou o Django, faz o Datasette" }, cards: ["total"] },
+  { login: "kentcdodds", group: "creators", name: "Kent C. Dodds", bio: { en: "Made Testing Library, teaches Epic React", pt: "Criou o Testing Library, ensina Epic React" }, cards: ["language", "total"] },
+  { login: "t3dotgg", group: "creators", name: "Theo", bio: { en: "YouTuber, makes T3 Chat", pt: "YouTuber, faz o T3 Chat" }, cards: ["vibe", "total"] },
+  { login: "Jarred-Sumner", group: "tools", name: "Jarred Sumner", bio: { en: "Created Bun", pt: "Criou o Bun" }, cards: ["place", "total"] },
+  { login: "ggerganov", group: "ai", name: "Georgi Gerganov", bio: { en: "Made llama.cpp: LLMs on your laptop", pt: "Criou o llama.cpp: LLMs no seu notebook" }, cards: ["hit", "total"] },
+  { login: "tannerlinsley", group: "web", name: "Tanner Linsley", bio: { en: "Made TanStack", pt: "Criou o TanStack" }, cards: ["growth", "total"] },
+  { login: "Rich-Harris", group: "web", name: "Rich Harris", bio: { en: "Created Svelte", pt: "Criou o Svelte" }, cards: ["repos-1", "total"] },
+  { login: "geohot", group: "ai", name: "George Hotz", bio: { en: "First iPhone jailbreak, now tinygrad", pt: "Primeiro jailbreak do iPhone, hoje tinygrad" }, cards: ["language", "total"] },
+  { login: "mrdoob", group: "web", name: "Mr.doob", bio: { en: "Created three.js", pt: "Criou o three.js" }, cards: ["streak", "total"] },
+  { login: "wesbos", group: "creators", name: "Wes Bos", bio: { en: "Teaches JavaScript, co-hosts Syntax", pt: "Ensina JavaScript, apresenta o Syntax" }, cards: ["total"] },
+  { login: "antirez", group: "tools", name: "antirez", bio: { en: "Created Redis", pt: "Criou o Redis" }, cards: ["place", "total"] },
+  { login: "karpathy", group: "ai", name: "Andrej Karpathy", bio: { en: "Co-founded OpenAI, led AI at Tesla", pt: "Cofundou a OpenAI, liderou a IA da Tesla" }, cards: ["hit", "total"] },
+  { login: "bcherny", group: "ai", name: "Boris Cherny", bio: { en: "Created Claude Code", pt: "Criou o Claude Code" }, cards: ["vibe", "total"] },
 ];
 
 export interface FamousEntry {
   famous: Famous;
   data: WrappedData;
   city: WrappedCity;
+  /** The story extras their share cards draw (null when GitHub or the city had nothing). */
+  story: WrappedStory | null;
+  game: WrappedGame | null;
 }
 
 
-/** The landing hero's board in Portuguese: Brazilian devs Brazilian readers know. Bios are pt only. */
-export const HERO_BR: { login: string; name: string; bio: string }[] = [
-  { login: "josevalim", name: "José Valim", bio: "Criou o Elixir. Você, um to-do list" },
-  { login: "zenorocha", name: "Zeno Rocha", bio: "Deixou seu editor roxo com o Dracula" },
-  { login: "filipedeschamps", name: "Filipe Deschamps", bio: "O Michel Teló da bolha dev" },
+/** The landing hero's board: a fixed cast per language, ranked live by their 2026. English readers
+ * get devs the whole world knows, Portuguese readers Brazilian devs. Bios are the jokes devs make about them. */
+type HeroDev = { login: string; name: string; bio: string };
+export const HERO_EN: HeroDev[] = [
+  { login: "t3dotgg", name: "Theo", bio: "Already has a video on it" },
+  { login: "dhh", name: "DHH", bio: "Races Le Mans on the side" },
+  { login: "matz", name: "Matz", bio: "Matz is nice, so we are nice" },
+  { login: "taylorotwell", name: "Taylor Otwell", bio: "Made PHP cool again" },
+  { login: "kentcdodds", name: "Kent C. Dodds", bio: "Write tests. Not too many." },
+  { login: "simonw", name: "Simon Willison", bio: "Rates every LLM by pelicans" },
+  { login: "mitchellh", name: "Mitchell Hashimoto", bio: "Quit HashiCorp for a terminal" },
+];
+export const HERO_BR: HeroDev[] = [
   { login: "akitaonrails", name: "Fabio Akita", bio: "Vídeo de 2h e você assiste inteiro" },
   { login: "diego3g", name: "Diego Fernandes", bio: "Te fez virar a noite numa NLW" },
-  { login: "gustavoguanabara", name: "Gustavo Guanabara", bio: "Ainda te chama de gafanhoto" },
-  { login: "loiane", name: "Loiane Groner", bio: "Cursos grátis no Loiane Training" },
-  { login: "rafaballerini", name: "Rafaella Ballerini", bio: "Cria conteúdo de programação" },
+  { login: "filipedeschamps", name: "Filipe Deschamps", bio: "O Michel Teló da bolha dev" },
   { login: "maykbrito", name: "Mayk Brito", bio: "Ensina JavaScript e React" },
-  { login: "ErickWendel", name: "Erick Wendel", bio: "Recriou o Node.js do zero, por diversão" },
-  { login: "lucasmontano", name: "Lucas Montano", bio: "do canal Lucas Montano" },
+  { login: "josevalim", name: "José Valim", bio: "Criou o Elixir. Você, um to-do list" },
   { login: "omariosouto", name: "Mario Souto", bio: "Canal DevSoutinho" },
-  { login: "felipefialho", name: "Felipe Fialho", bio: "Fundou a comunidade Front-End BR" },
+  { login: "lucasmontano", name: "Lucas Montano", bio: "do canal Lucas Montano" },
 ];
 
 /** Who the hero's headline asks about, per language. */
