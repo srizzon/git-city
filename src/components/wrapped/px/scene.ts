@@ -1,4 +1,4 @@
-import { BODY, BORDER, CREAM, DIM, H, LIME, PX, RAISED, W, clamp, rnd, setSeed, type G } from "./core";
+import { BLEED, BODY, BORDER, CREAM, DIM, H, LIME, PX, RAISED, W, clamp, rnd, setSeed, type G } from "./core";
 
 // The city pieces the stories stage their shots with: a night sky, a skyline, towers whose
 // windows light up, neon that flickers on, sparks, and a car. Everything in world units; the
@@ -56,7 +56,7 @@ export function skyline(seed: number, gaps: [number, number][], { minH = 50, max
 export function street(g: G, ground: number, extra = 400) {
   const S = PX.S;
   g.fillStyle = RAISED;
-  g.fillRect(-W * S, ground * S, W * 3 * S, (H - ground + extra) * S);
+  g.fillRect(-W * S, ground * S, W * 3 * S, (H + BLEED - ground + extra) * S);
   g.fillStyle = BORDER;
   g.fillRect(-W * S, ground * S, W * 3 * S, 3 * S);
 }
@@ -144,6 +144,34 @@ export function exhaust(g: G, x: number, ground: number, t: number) {
     g.fillRect(Math.round(x - 4 - p * 16) * S, Math.round(ground - 8 - p * 6) * S, 3 * S, 3 * S);
   }
   g.globalAlpha = 1;
+}
+
+/**
+ * The quiet life behind a story: twinkling stars and small commit squares drifting through
+ * the dark. vy = how fast the squares move (units/s, + is down), so a story can make them rush.
+ */
+export function ambient(seed: number, n = 34) {
+  const sky = stars(seed, H, 34);
+  setSeed(seed * 7 + 1);
+  const bits = Array.from({ length: n }, () => ({ x: rnd() * W, y: rnd() * H, s: rnd() < 0.35 ? 4 : 2, ph: rnd() * 6, lv: rnd() }));
+  let last = -1;
+  return (g: G, t: number, vy = -8) => {
+    const S = PX.S;
+    sky(g, t);
+    const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, t - last));
+    last = t;
+    for (const b of bits) {
+      b.y += vy * dt * (0.6 + b.lv * 0.8);
+      if (b.y < -6) b.y += H + 12;
+      if (b.y > H + 6) b.y -= H + 12;
+      // Most are dim; now and then one lights up, like a commit landing.
+      const glow = Math.max(0, Math.sin(t * 0.7 + b.ph * 3) - 0.8) * 5;
+      g.globalAlpha = Math.min(1, 0.35 + 0.3 * b.lv + 0.6 * glow);
+      g.fillStyle = glow > 0.2 ? LIME : "#3d4a14";
+      g.fillRect(Math.round(b.x) * S, Math.round(b.y) * S, b.s * S, b.s * S);
+    }
+    g.globalAlpha = 1;
+  };
 }
 
 export { clamp };
