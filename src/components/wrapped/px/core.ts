@@ -417,15 +417,24 @@ export function towerAt(g: G, x: number, ground: number, w: number, h: number, a
 const FONT_CSS = "https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap";
 
 /** Adds the story fonts' stylesheet once and waits for it. */
+// One load shared by every caller: a second caller that found the <link> already in the page used
+// to go on before the sheet had loaded, and drew its cards in the fallback font.
+let sheet: Promise<void> | null = null;
 function fontSheet(): Promise<void> {
-  if (document.querySelector(`link[href="${FONT_CSS}"]`)) return Promise.resolve();
-  return new Promise((done) => {
-    const l = document.createElement("link");
-    l.rel = "stylesheet";
-    l.href = FONT_CSS;
-    l.onload = l.onerror = () => done();
-    document.head.appendChild(l);
+  if (sheet) return sheet;
+  const found = document.querySelector<HTMLLinkElement>(`link[href="${FONT_CSS}"]`);
+  sheet = new Promise((done) => {
+    if (found?.sheet) return done();
+    const l = found ?? document.createElement("link");
+    l.addEventListener("load", () => done());
+    l.addEventListener("error", () => done());
+    if (!found) {
+      l.rel = "stylesheet";
+      l.href = FONT_CSS;
+      document.head.appendChild(l);
+    }
   });
+  return sheet;
 }
 
 export async function fontReady() {
