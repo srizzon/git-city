@@ -133,9 +133,11 @@ export default async function VsPage({ params }: Props) {
         </section>
       </div>
 
-      <footer className="mx-auto mt-24 flex max-w-6xl items-center justify-between border-t-[3px] border-border px-5 py-6 sm:px-6">
-        <Link href="/" className="text-sm text-muted transition-colors hover:text-cream">{t.city} &rarr;</Link>
-        <LangSwitch lang={lang} />
+      <footer className="mt-24 border-t-[3px] border-border">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-6 sm:px-6">
+          <Link href="/" className="text-sm text-muted transition-colors hover:text-cream">{t.city} &rarr;</Link>
+          <LangSwitch lang={lang} />
+        </div>
       </footer>
     </main>
   );

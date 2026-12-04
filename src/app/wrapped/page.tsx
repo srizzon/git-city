@@ -70,17 +70,21 @@ export default async function WrappedHome() {
         </section>
       )}
 
-      <section className="mx-auto mt-16 max-w-6xl border-t-[3px] border-border px-5 pt-14 sm:px-6">
-        <div className="max-w-xl">
-          <h2 className="text-3xl leading-tight text-cream sm:text-5xl">{t.vsTitle}</h2>
-          <p className="mt-4 mb-6 text-sm leading-relaxed text-muted normal-case sm:text-base">{t.vsSub}</p>
-          <VsForm lang={lang} />
+      <section className="mt-16 border-t-[3px] border-border">
+        <div className="mx-auto max-w-6xl px-5 py-14 sm:px-6 md:py-20">
+          <div className="max-w-xl">
+            <h2 className="text-3xl leading-tight text-cream sm:text-5xl">{t.vsTitle}</h2>
+            <p className="mt-4 mb-6 text-sm leading-relaxed text-muted normal-case sm:text-base">{t.vsSub}</p>
+            <VsForm lang={lang} />
+          </div>
         </div>
       </section>
 
-      <footer className="mx-auto mt-24 flex max-w-6xl items-center justify-between border-t-[3px] border-border px-5 py-6 sm:px-6">
-        <Link href="/" className="text-sm text-muted transition-colors hover:text-cream">{t.back} &rarr;</Link>
-        <LangSwitch lang={lang} />
+      <footer className="border-t-[3px] border-border">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-6 sm:px-6">
+          <Link href="/" className="text-sm text-muted transition-colors hover:text-cream">{t.back} &rarr;</Link>
+          <LangSwitch lang={lang} />
+        </div>
       </footer>
     </main>
   );
