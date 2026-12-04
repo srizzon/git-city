@@ -16,6 +16,7 @@ export { DriveServer } from "./drive";
 export { RaceServer } from "./race";
 export { DriftServer } from "./drift";
 export { TownLiveServer } from "./townlive";
+export { WrappedLiveServer } from "./wrapped";
 
 const worker = {
   async fetch(request: Request, env: Env): Promise<Response> {

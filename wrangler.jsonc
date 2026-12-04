@@ -17,13 +17,15 @@
       { "name": "Drive", "class_name": "DriveServer" },
       { "name": "Race", "class_name": "RaceServer" },
       { "name": "Drift", "class_name": "DriftServer" },
-      { "name": "Townlive", "class_name": "TownLiveServer" }
+      { "name": "Townlive", "class_name": "TownLiveServer" },
+      { "name": "WrappedLive", "class_name": "WrappedLiveServer" }
     ]
   },
   "migrations": [
     {
       "tag": "v1",
       "new_sqlite_classes": ["ArcadeServer", "LobbyServer", "FlyServer", "DriveServer", "RaceServer", "DriftServer", "TownLiveServer"]
-    }
+    },
+    { "tag": "v2", "new_sqlite_classes": ["WrappedLiveServer"] }
   ]
 }
