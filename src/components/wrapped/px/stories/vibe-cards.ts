@@ -1,7 +1,7 @@
-import { CREAM, MUTED, TEXT_EDGE, fmt, tr } from "../core";
+import { CREAM, MUTED, SAFE_B, TEXT_EDGE, W, fmt, tr } from "../core";
 import { foot, type Card } from "../cards";
 import type { View } from "../view";
-import { MAXW, cardLabel, fitIn, pctSign, rect, statRow, text, widthOf } from "./card-kit";
+import { MAXW, cardLabel, fitIn, pctSign, pixFace, rect, statRow, text, widthOf } from "./card-kit";
 import { fitLines } from "./helpers-c";
 import { tierOf, vibeOf, type Vibe } from "./vibe";
 
@@ -27,7 +27,21 @@ function joke(V: Vibe) {
 }
 const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
 
-// ─── 1. Type: the vibe word huge, the fact behind it ─────────────────────────────────
+// ─── 1. Type: the vibe word, then one square per sampled commit, the AI-signed ones lit ──
+
+const OFF = "#222228";
+/** A seeded shuffle of 0..n-1, so the same dev always gets the same grid. */
+function order(n: number, seed: string): number[] {
+  let h = 2166136261;
+  for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    const j = (h >>> 0) % (i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
 
 function typeCard(v: View): Card {
   return {
@@ -35,28 +49,50 @@ function typeCard(v: View): Card {
     get name() {
       return tr("Type", "Tipo");
     },
-    draw(g, { acc }) {
+    draw(g, { acc, img }) {
       const V = vibeOf(v), T = tierOf(V);
-      const L = cardLabel(tr(`My ${v.year} vibe check`, `Meu vibe check de ${v.year}`), acc);
-      L.draw(g);
-      const f = fitLines(T.word.toUpperCase(), MAXW, [[48, 1], [40, 1], [32, 2]], "hero");
-      const lineH = Math.round(f.size * 0.8), LG = 16;
-      // Break the joke at its comma or full stop, so each line is one beat.
-      const J = joke(V), cut = J.search(/[,.] /);
-      const fl = cut > 0 && fitIn(J.slice(0, cut + 1), MAXW, [16], "bold") === 16 && fitIn(J.slice(cut + 2), MAXW, [16], "bold") === 16 ? { lines: [J.slice(0, cut + 1), J.slice(cut + 2)], size: 16 } : fitLines(J, MAXW, [[16, 2], [12, 2]], "bold");
-      const flH = Math.round(fl.size * 0.8);
-      const blockH = f.lines.length * lineH + (f.lines.length - 1) * LG + 32 + fl.lines.length * flH + (fl.lines.length - 1) * 10;
-      let y = Math.round(L.bottom + (488 - L.bottom - blockH) / 2);
-      f.lines.forEach((ln) => {
+      // Whose card it is: the face on top, then the label.
+      const F = 40, FY = 92;
+      rect(g, W / 2 - F / 2 - 3, FY - 3, F + 6, F + 6, acc);
+      pixFace(g, img, W / 2 - F / 2, FY, F, 16);
+      text(tr(`My ${v.year} vibe check`, `Meu vibe check de ${v.year}`), 12, acc, { top: FY + F + 18 }, "bold").draw(g);
+      const f = fitLines(T.word.toUpperCase(), MAXW, [[40, 1], [32, 2], [24, 2]], "hero");
+      let y = FY + F + 44;
+      f.lines.forEach((ln, i) => {
         const t = text(ln, f.size, CREAM, { top: y }, "hero");
         t.draw(g);
-        y = t.bottom + LG;
+        y = t.bottom + (i < f.lines.length - 1 ? 12 : 0);
       });
-      y += 32 - LG;
+      // Bottom up: the joke, the legend, and the grid fills what is left.
+      const jokeTop = SAFE_B - 40 - 42, legY = jokeTop - 32;
+      const top = y + 20, BH = legY - 16 - top, n = V.sampled;
+      let cell = 3;
+      for (let c = 24; c >= 3; c--) if (Math.ceil(n / Math.floor(MAXW / c)) * c <= BH) { cell = c; break; }
+      const cols = Math.min(n, Math.floor(MAXW / cell)), rows = Math.ceil(n / cols), gap = cell >= 6 ? 2 : 1;
+      const gw = cols * cell - gap, gh = rows * cell - gap;
+      const x0 = Math.round((W - gw) / 2), y0 = Math.round(top + (BH - gh) / 2);
+      const lit = new Set(order(n, v.login).slice(0, V.signed));
+      for (let i = 0; i < n; i++) rect(g, x0 + (i % cols) * cell, y0 + Math.floor(i / cols) * cell, cell - gap, cell - gap, lit.has(i) ? acc : OFF);
+      // Legend: what a square is.
+      const L1 = tr(`${fmt(V.signed)} ${V.claude ? "with Claude" : "with AI"}`, `${fmt(V.signed)} ${V.claude ? "com o Claude" : "com IA"}`);
+      const L2 = tr(`${fmt(V.sampled - V.signed)} by hand`, `${fmt(V.sampled - V.signed)} na mão`);
+      const w1 = widthOf(L1, 12, "bold"), w2 = widthOf(L2, 12, "bold");
+      let lx = Math.round((W - (16 + w1 + 28 + 16 + w2)) / 2);
+      rect(g, lx, legY, 10, 10, acc);
+      text(L1, 12, CREAM, { top: legY, left: lx + 16 }, "bold").draw(g);
+      lx += 16 + w1 + 28;
+      rect(g, lx, legY, 10, 10, OFF);
+      rect(g, lx, legY, 10, 1, "#3a3a44");
+      text(L2, 12, CREAM, { top: legY, left: lx + 16 }, "bold").draw(g);
+      // The joke, one beat per line.
+      const J = joke(V), cut = J.search(/[,.] /);
+      const two = cut > 0 ? [J.slice(0, cut + 1), J.slice(cut + 2)] : null;
+      const fl = two && two.every((l) => widthOf(l, 16, "bold") <= MAXW) ? { lines: two, size: 16 } : fitLines(J, MAXW, [[16, 2], [12, 2]], "bold");
+      let jy = jokeTop;
       fl.lines.forEach((ln) => {
-        const t = text(ln, fl.size, acc, { top: y }, "bold");
+        const t = text(ln, fl.size, acc, { top: jy }, "bold");
         t.draw(g);
-        y = t.bottom + 10;
+        jy = t.bottom + 10;
       });
       foot(g, acc);
     },
