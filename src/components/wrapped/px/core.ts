@@ -4,6 +4,8 @@
 
 export const W = 360;
 export const H = 640;
+/** How far a full-bleed background runs past the 640 stage, for phones taller than 9:16. */
+export const BLEED = 400;
 export const MARGIN = 28;
 /** Instagram Stories covers ~83 units on top and ~113 at the bottom of 640. */
 export const SAFE_T = 83;
@@ -65,6 +67,14 @@ export function setLang(l: WLang) {
   WD_ONE.splice(0, 7, ...n.wdOne);
 }
 export const FONT = "Silkscreen";
+/** The type roles, all Silkscreen: hierarchy comes from weight, size and colour. [weight, family]. */
+export const FONTS = {
+  pixel: [400, "Silkscreen"],
+  hero: [700, "Silkscreen"],
+  bold: [700, "Silkscreen"],
+} as const;
+export type FontRole = keyof typeof FONTS;
+const fontStr = (role: FontRole, px: number) => `${FONTS[role][0]} ${px}px ${FONTS[role][1]}, sans-serif`;
 
 /** Device pixels per unit. 2 on screen; raised to 3 when exporting 1080-wide images. */
 export const PX = { S: 2 };
@@ -128,11 +138,11 @@ function scratch(w: number, h: number) {
   return c;
 }
 
-export function textEl(str: string, size: number, top: number, color: string, { spacing = 0, x = null }: { spacing?: number; x?: number | null } = {}): El {
+export function textEl(str: string, size: number, top: number, color: string, { spacing = 0, x = null, font = "pixel" }: { spacing?: number; x?: number | null; font?: FontRole } = {}): El {
   const S = PX.S;
   const c = scratch(W * S * 3, size * 1.4 * S);
   const g = c.getContext("2d", { willReadFrequently: true })!;
-  g.font = `${size * S}px ${FONT}`;
+  g.font = fontStr(font, size * S);
   g.textBaseline = "top";
   g.fillStyle = "#fff";
   if ("letterSpacing" in g) g.letterSpacing = `${spacing * S}px`;
@@ -161,7 +171,7 @@ export function textEl(str: string, size: number, top: number, color: string, { 
   });
   px.forEach((p) => (p.letter = of.get(p.x) ?? 0));
   const real = (ctx: G, dy = 0) => {
-    ctx.font = `${size * S}px ${FONT}`;
+    ctx.font = fontStr(font, size * S);
     ctx.textBaseline = "top";
     ctx.fillStyle = color;
     if ("letterSpacing" in ctx) ctx.letterSpacing = `${spacing * S}px`;
@@ -248,26 +258,33 @@ export function fit(str: string, width: number, color: string): El {
   return textEl(str, fitSize(str, width), 0, color);
 }
 
-/** Lines closer than MARGIN to an edge, for checks in dev (window.WIDE). */
+/** Rule: no story text closer than this to either side of the 360 stage (Sam, 2026-12-02). */
+export const TEXT_EDGE = 40;
+/** Where every page's first line starts: right under the header (y 20-52), the same on every page. */
+export const TOP = 96;
+
+/** Lines closer than TEXT_EDGE to an edge: listed in window.WIDE and warned in dev. */
 export function wideCheck(str: string, e: El) {
   if (typeof window === "undefined" || !e.px.length) return;
   const l = lpx(e);
   const r = l + wpx(e);
-  if (l < MARGIN - 0.5 || r > W - MARGIN + 0.5) {
+  if (l < TEXT_EDGE - 0.5 || r > W - TEXT_EDGE + 0.5) {
     const w = window as unknown as { WIDE?: string[] };
     (w.WIDE ??= []).push(`${str} (${Math.round(l)}–${Math.round(r)})`);
+    if (process.env.NODE_ENV !== "production") console.warn(`wrapped: text too close to the edge: ${str} (${Math.round(l)}–${Math.round(r)})`);
   }
 }
 
 /** A centred line with the story letter spacing. */
-export const label = (str: string, size: number, color: string, o: { top?: number; cy?: number; bottom?: number; cx?: number }) => {
-  const e = place(textEl(str, size, 0, color, { spacing: 1 }), { cx: W / 2, ...o });
+export const label = (str: string, size: number, color: string, o: { top?: number; cy?: number; bottom?: number; cx?: number; font?: FontRole }) => {
+  const { font = "pixel", ...at } = o;
+  const e = place(textEl(str, size, 0, color, { spacing: 1, font }), { cx: W / 2, ...at });
   wideCheck(str, e);
   return e;
 };
 /** Left-aligned, right-aligned and centred lines (no spacing), for cards. */
-export const L = (str: string, size: number, color: string, left: number, top: number) => {
-  const e = place(textEl(str, size, 0, color), { left, top });
+export const L = (str: string, size: number, color: string, left: number, top: number, font: FontRole = "pixel") => {
+  const e = place(textEl(str, size, 0, color, { font }), { left, top });
   wideCheck(str, e);
   return e;
 };
@@ -290,10 +307,10 @@ export function valueEl(str: string, w: number, color = CREAM): El {
   return textEl(str.slice(0, k) + "..", 12, 0, color);
 }
 /** Cut a string with ".." until it fits `w` at `size`. */
-export function cutTo(str: string, size: number, w: number): string {
-  if (wpx(textEl(str, size, 0, CREAM)) <= w) return str;
+export function cutTo(str: string, size: number, w: number, font: FontRole = "pixel"): string {
+  if (wpx(textEl(str, size, 0, CREAM, { font })) <= w) return str;
   let k = str.length;
-  while (k > 1 && wpx(textEl(str.slice(0, k) + "..", size, 0, CREAM)) > w) k--;
+  while (k > 1 && wpx(textEl(str.slice(0, k) + "..", size, 0, CREAM, { font })) > w) k--;
   return str.slice(0, k) + "..";
 }
 
@@ -397,10 +414,29 @@ export function towerAt(g: G, x: number, ground: number, w: number, h: number, a
 }
 
 /** Load the pixel font before measuring anything. */
+const FONT_CSS = "https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap";
+
+/** Adds the story fonts' stylesheet once and waits for it. */
+function fontSheet(): Promise<void> {
+  if (document.querySelector(`link[href="${FONT_CSS}"]`)) return Promise.resolve();
+  return new Promise((done) => {
+    const l = document.createElement("link");
+    l.rel = "stylesheet";
+    l.href = FONT_CSS;
+    l.onload = l.onerror = () => done();
+    document.head.appendChild(l);
+  });
+}
+
 export async function fontReady() {
   if (typeof document === "undefined") return;
   try {
-    await Promise.all([document.fonts.load(`20px ${FONT}`, "Aã çé"), document.fonts.load(`96px ${FONT}`, "Aã çé")]);
+    await fontSheet();
+    await Promise.all([
+      document.fonts.load(`20px ${FONT}`, "Aã çé"),
+      document.fonts.load(`96px ${FONT}`, "Aã çé"),
+      ...(Object.keys(FONTS) as FontRole[]).map((r) => document.fonts.load(fontStr(r, 20), "Aã çé")),
+    ]);
   } catch {
     /* fall back to whatever is there */
   }
