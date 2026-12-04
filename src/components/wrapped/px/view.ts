@@ -24,6 +24,10 @@ export interface View {
   activeDays: number;
   /** "More than X% of the devs in Git City", null when unknown. */
   beatPercent: number | null;
+  /** "Top X%" of Git City devs on contributions, only when 50 or better. */
+  topPercent: number | null;
+  /** Place among Git City devs on contributions (#1 = most). */
+  rank: { n: number; of: number } | null;
   repos: { name: string; n: number }[];
   /** Share of the top 5 repos' commits that went to #1 (0-100). */
   topRepoShare: number;
@@ -36,6 +40,8 @@ export interface View {
   bestDay: { doy: number; label: string; count: number } | null;
   resident: { no: number; since: string } | null;
   lot: { x: number; z: number; downtown: boolean } | null;
+  /** How many devs unwrapped this year so far, and the latest faces (not this dev's). */
+  proof: Proof;
   /** The story extras, null until they load (or when GitHub had none). */
   x: Extras | null;
   /** One summary per card slot. */
@@ -56,6 +62,8 @@ export interface CommitView {
   repo: string;
   date: string; // "Jan 9" / "9 jan"
   time: string; // "16:35"
+  /** Day of the year (Jan 1 = 0) in the author's clock. */
+  doy: number;
 }
 
 export interface Extras {
@@ -65,15 +73,24 @@ export interface Extras {
   ghYear: number;
   lastYear: number | null;
   born: { name: string; month: number; alive: boolean }[];
+  /** Top public repos: the month each was the dev's #1 (null = never), and how many months it led. */
+  led: { name: string; month: number | null; led: number }[];
   /** Commits per local hour, null when the hours are unknown. */
   hours: number[] | null;
   priv: number;
   ai: { claude: number; others: number; file: string | null };
+  /** How many commits the hours, AI and biggest-commit facts were read from. */
+  sampled: number;
   biggest: { message: string; repo: string; additions: number } | null;
   stranger: WrappedStory["stranger"];
-  hit: (Omit<NonNullable<WrappedStory["hit"]>, "createdAt" | "k1At" | "firstStar"> & { born: string; firstStar: { login: string; date: string } | null; k1: string | null }) | null;
+  outside: WrappedStory["outside"];
+  crew: WrappedStory["crew"];
+  years: NonNullable<WrappedStory["years"]>;
+  hit: (Omit<NonNullable<WrappedStory["hit"]>, "createdAt" | "k1At" | "firstStar"> & { born: string; firstStar: { login: string; date: string; avatar: string | null } | null; k1: string | null; k1Days: number | null; ageDays: number; firstDays: number | null }) | null;
   game: WrappedGame | null;
   type: DevType;
+  /** The most used telling word in commit titles (fix, wip, update...). */
+  topWord: { word: string; n: number } | null;
 }
 
 function commitView(c: StoryCommit | null): CommitView | null {
@@ -85,6 +102,7 @@ function commitView(c: StoryCommit | null): CommitView | null {
     repo: c.repo,
     date: LANG.cur === "pt" ? `${day} ${MONTH_SHORT[m]}` : `${MONTH_SHORT[m]} ${day}`,
     time: c.at.slice(11, 16),
+    doy: doyOf(c.at, +c.at.slice(0, 4)),
   };
 }
 
@@ -102,23 +120,34 @@ export function makeExtras(d: WrappedData, s: WrappedStory | null, g: WrappedGam
     ghYear: s ? d.year - s.joinedYear + 1 : 0,
     lastYear: s?.lastYearTotal ?? null,
     born: (s?.born ?? []).map((r) => ({ name: r.name, month: +r.createdAt.slice(5, 7) - 1, alive: r.alive })),
+    led: s?.ledMonths ?? [],
     hours: s && s.hours.length === 24 && s.hours.some((h) => h > 0) ? s.hours : null,
     priv: s?.privateCount ?? 0,
+    sampled: s?.sampled ?? 0,
     ai: { claude: s?.ai.claude ?? 0, others: s ? s.ai.codex + s.ai.copilot + s.ai.cursor + s.ai.other : 0, file: s?.agentFile ?? null },
     biggest: s?.biggest ?? null,
     stranger: s?.stranger ?? null,
+    outside: s?.outside ?? null,
+    crew: s?.crew ?? null,
+    years: s?.years ?? [],
     hit: s?.hit
       ? {
           repo: s.hit.repo,
           stars: s.hit.stars,
           forks: s.hit.forks,
           born: dateLabel(s.hit.createdAt),
-          firstStar: s.hit.firstStar ? { login: s.hit.firstStar.login, date: dateLabel(s.hit.firstStar.at) } : null,
+          firstStar: s.hit.firstStar ? { login: s.hit.firstStar.login, date: dateLabel(s.hit.firstStar.at), avatar: s.hit.firstStar.avatarUrl ?? null } : null,
           k1: s.hit.k1At ? dateLabel(s.hit.k1At) : null,
+          // Days from the repo's creation to its 1,000th star.
+          k1Days: s.hit.k1At ? Math.max(1, Math.round((Date.parse(s.hit.k1At) - Date.parse(s.hit.createdAt)) / 864e5)) : null,
+          // Days from its creation to today and to its first star (the share cards' star chart).
+          ageDays: Math.max(1, Math.round((Date.now() - Date.parse(s.hit.createdAt)) / 864e5)),
+          firstDays: s.hit.firstStar ? Math.max(0, Math.round((Date.parse(s.hit.firstStar.at) - Date.parse(s.hit.createdAt)) / 864e5)) : null,
         }
       : null,
     game: g,
     type: { ...type },
+    topWord: s?.topWord ?? null,
   };
 }
 
@@ -128,7 +157,12 @@ export const dayLabel = (year: number, doy: number) => {
   return LANG.cur === "pt" ? `${d.getUTCDate()} ${MONTH_SHORT[d.getUTCMonth()]}` : `${MONTH_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}`;
 };
 
-export function makeView(d: WrappedData, city: WrappedCity, s: WrappedStory | null = null, g: WrappedGame | null = null): View {
+export interface Proof {
+  total: number;
+  faces: string[];
+}
+
+export function makeView(d: WrappedData, city: WrappedCity, s: WrappedStory | null = null, g: WrappedGame | null = null, proof: Proof = { total: 0, faces: [] }): View {
   const months = d.months;
   const order = months.map((m, i) => [m, i]).sort((a, b) => b[0] - a[0]);
   const jan1Sun = new Date(Date.UTC(d.year, 0, 1)).getUTCDay();
@@ -173,6 +207,8 @@ export function makeView(d: WrappedData, city: WrappedCity, s: WrappedStory | nu
     jan1Mon,
     activeDays: d.activeDays,
     beatPercent: d.beatPercent,
+    topPercent: d.topPercent,
+    rank: d.rank ?? null,
     repos,
     topRepoShare: repoSum ? Math.round((repos[0].n / repoSum) * 100) : 0,
     langs: d.languages.slice(0, 3),
@@ -180,6 +216,7 @@ export function makeView(d: WrappedData, city: WrappedCity, s: WrappedStory | nu
     week,
     duel,
     bestDay,
+    proof,
     resident: city.resident && {
       no: city.resident.no,
       since: new Intl.DateTimeFormat(LANG.cur === "pt" ? "pt-BR" : "en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(city.resident.since)),
