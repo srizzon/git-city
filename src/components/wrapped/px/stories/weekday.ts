@@ -1,5 +1,5 @@
 import {
-  BODY, BORDER, CREAM, DIM, GROUND, H, LIME, MARGIN, MUTED, PX, RAISED, W,
+  BLEED, BODY, BORDER, CREAM, DIM, GROUND, H, LIME, MARGIN, MUTED, PX, RAISED, W,
   clamp, fadeText, fitTo, fmt, label, place, textEl, wpx, type El, tr, duelLine,
 } from "../core";
 import type { StoryDef } from "../story";
@@ -75,7 +75,7 @@ export const weekday: StoryDef = {
         // no highlight during the race; at the end the winner lights up, the other goes dark (a tie keeps both)
         const fadeOut = clamp((t - END - 0.1) / 0.5);
         g.fillStyle = RAISED;
-        g.fillRect(0, GROUND * S, W * S, (H - GROUND) * S);
+        g.fillRect(0, GROUND * S, W * S, (H + BLEED - GROUND) * S);
         g.fillStyle = BORDER;
         g.fillRect(0, GROUND * S, W * S, 3 * S);
         pair.forEach(([wd, cx], i) => {
