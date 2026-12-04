@@ -78,20 +78,20 @@ export function face(url: string) {
   }
   return f;
 }
-/** A face drawn as `n` x `n` big pixels, so photos match the pixel art. */
-export function pixFace(g: G, src: CanvasImageSource | null, x: number, y: number, size: number, n = 24) {
+/** A face, the photo as it is: smooth, at the card's full resolution (pixelating it made people look broken). */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function pixFace(g: G, src: CanvasImageSource | null, x: number, y: number, size: number, _n = 24) {
   const S = PX.S;
   if (!src || (src instanceof HTMLImageElement && src.naturalWidth <= 1)) {
     rect(g, x, y, size, size, BORDER);
     return;
   }
-  const c = document.createElement("canvas");
-  c.width = c.height = n;
-  c.getContext("2d")!.drawImage(src, 0, 0, n, n);
-  const was = g.imageSmoothingEnabled;
-  g.imageSmoothingEnabled = false;
-  g.drawImage(c, Math.round(x * S), Math.round(y * S), Math.round(size * S), Math.round(size * S));
+  const was = g.imageSmoothingEnabled, q = g.imageSmoothingQuality;
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(src, Math.round(x * S), Math.round(y * S), Math.round(size * S), Math.round(size * S));
   g.imageSmoothingEnabled = was;
+  g.imageSmoothingQuality = q;
 }
 export function framedFace(g: G, src: CanvasImageSource | null, x: number, y: number, size: number, frame: string, b = 4, n = 24) {
   rect(g, x - b, y - b, size + 2 * b, size + 2 * b, frame);

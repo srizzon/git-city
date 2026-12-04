@@ -1,4 +1,4 @@
-import { BORDER, CREAM, TEXT_EDGE, W, cutTo, fmt, mix, rnd, setSeed, tr, type G } from "../core";
+import { BORDER, CREAM, PX, TEXT_EDGE, W, cutTo, fmt, mix, rnd, setSeed, tr, type G } from "../core";
 import { foot, type Card } from "../cards";
 import type { View } from "../view";
 import { MAXW, RIGHT, cardLabel, fitIn, framedFace, pctSign, rect, text } from "./card-kit";
@@ -19,23 +19,14 @@ function mult(v: View) {
 // ─── 1. Before / after: last year's face small and grey, this year's big and sharp ──
 
 function greyFace(g: G, img: CanvasImageSource, x: number, y: number, s: number) {
-  const n = 10;
-  const c = document.createElement("canvas");
-  c.width = c.height = n;
-  const cg = c.getContext("2d", { willReadFrequently: true })!;
-  cg.drawImage(img, 0, 0, n, n);
-  try {
-    const d = cg.getImageData(0, 0, n, n);
-    for (let i = 0; i < d.data.length; i += 4) {
-      const l = 0.3 * d.data[i] + 0.59 * d.data[i + 1] + 0.11 * d.data[i + 2];
-      d.data[i] = d.data[i + 1] = d.data[i + 2] = 40 + l * 0.45;
-    }
-    cg.putImageData(d, 0, 0);
-  } catch {
-    // A tainted avatar stays in colour.
-  }
+  // The photo itself, sharp, in faded greys: last year's you.
+  const S = PX.S;
   rect(g, x - 2, y - 2, s + 4, s + 4, "#3a3a44");
-  framedFace(g, c, x, y, s, "#3a3a44", 0, n);
+  g.save();
+  g.filter = "grayscale(1) brightness(0.6)";
+  g.imageSmoothingQuality = "high";
+  g.drawImage(img, Math.round(x * S), Math.round(y * S), Math.round(s * S), Math.round(s * S));
+  g.restore();
 }
 
 const beforeCard: Card = {
