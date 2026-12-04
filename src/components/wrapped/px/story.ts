@@ -1,5 +1,6 @@
 import type { G } from "./core";
 import type { View } from "./view";
+import type { Card } from "./cards";
 
 // The contract every story follows. A story draws on the 360x640 canvas from its own
 // clock `t` (seconds since it started, paused while the viewer holds the screen), and may put
@@ -24,6 +25,8 @@ export interface StoryCtx {
 export interface Motion {
   draw: (g: G, t: number) => void;
   dispose?: () => void;
+  /** Seconds until the animation is over; the action buttons rise in after it. */
+  end?: number;
 }
 
 export interface StoryDef {
@@ -32,7 +35,12 @@ export interface StoryDef {
   when?: (v: View) => boolean;
   /** A story made to be posted: the share button shows this many seconds in, once the reveal is done. */
   share?: number;
-  /** A chapter screen: dropped when none of the stories after it play. */
-  chapter?: boolean;
+  /** When the value is weak for this dev, hide the share button (rule 4 in index-c.ts). */
+  shareIf?: (v: View) => boolean;
+  /** The share cards (9:16, made for Instagram): Share opens them in a carousel instead of
+   * exporting the screen, like Spotify's share sheet. */
+  cards?: (v: View) => Card[];
+  /** Picks up the previous story's last frame, so going forward into it cuts in place instead of sliding. */
+  continues?: boolean;
   make: (ctx: StoryCtx) => Motion;
 }

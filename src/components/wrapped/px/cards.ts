@@ -22,12 +22,14 @@ export interface Card {
   id: string;
   name: string;
   bg?: (acc: string) => string;
+  /** Resolves when the images the card draws (other people's avatars) have loaded. */
+  ready?: Promise<unknown>;
   draw: (g: G, c: CardCtx) => void;
 }
 
 export const FORMATS = [
   { id: "story", name: "Stories", w: W, h: H, dx: 0, dy: 0 },
-  { id: "post", name: "Feed · X · LinkedIn", w: 400, h: 500, dx: 20, dy: 28 - SAFE_T },
+  { id: "post", name: "Feed", w: 400, h: 500, dx: 20, dy: 28 - SAFE_T },
 ] as const;
 export type FormatId = (typeof FORMATS)[number]["id"];
 
@@ -35,7 +37,7 @@ const TILE = "#18181c";
 const FAINT = "#6a6456";
 
 // Every card ends with the same one-line footer: where to make your own.
-function foot(g: G, acc: string, { link = CREAM, mark = acc }: { link?: string; mark?: string } = {}) {
+export function foot(g: G, acc: string, { link = CREAM, mark = acc }: { link?: string; mark?: string } = {}) {
   const S = PX.S;
   const u = textEl(URL, 12, 0, link);
   const x0 = (W - 16 - wpx(u)) / 2;
