@@ -17,7 +17,7 @@ export class WrappedError extends Error {
 
 interface GqlDay { date: string; contributionCount: number }
 
-async function fetchFromGitHub(login: string): Promise<Omit<WrappedData, "topPercent" | "beatPercent">> {
+async function fetchFromGitHub(login: string): Promise<Omit<WrappedData, "topPercent" | "beatPercent" | "rank">> {
   const token = process.env.GITHUB_TOKEN;
   if (!token) throw new WrappedError("failed", "GitHub token missing");
   const y = WRAPPED_YEAR;
@@ -171,8 +171,10 @@ async function fetchFromGitHub(login: string): Promise<Omit<WrappedData, "topPer
 
 // Where this dev stands among Git City devs on this year's contributions:
 // topPercent ("Top 6%", only when brag-worthy) and beatPercent ("more than 94%").
-async function rankFor(contributions: number): Promise<{ topPercent: number | null; beatPercent: number | null }> {
-  if (contributions <= 0) return { topPercent: null, beatPercent: null };
+type Rank = Pick<WrappedData, "topPercent" | "beatPercent" | "rank">;
+const NO_RANK: Rank = { topPercent: null, beatPercent: null, rank: null };
+async function rankFor(contributions: number): Promise<Rank> {
+  if (contributions <= 0) return NO_RANK;
   const sb = getSupabaseAdmin();
   const [{ count: above }, { count: total }] = await Promise.all([
     sb.from("developers").select("id", { count: "exact", head: true })
@@ -180,21 +182,22 @@ async function rankFor(contributions: number): Promise<{ topPercent: number | nu
     sb.from("developers").select("id", { count: "exact", head: true })
       .eq("contributions_cy_year", WRAPPED_YEAR),
   ]);
-  if (!total || above == null) return { topPercent: null, beatPercent: null };
+  if (!total || above == null) return NO_RANK;
+  const rank = { n: above + 1, of: total };
   const pct = ((above + 1) / total) * 100;
   const beatPercent = Math.max(0, Math.min(99, Math.floor(100 - pct)));
-  if (pct > 50) return { topPercent: null, beatPercent }; // only brag-worthy numbers
-  if (pct < 1) return { topPercent: Math.max(0.1, Math.round(pct * 10) / 10), beatPercent };
-  return { topPercent: Math.ceil(pct), beatPercent };
+  if (pct > 50) return { topPercent: null, beatPercent, rank }; // only brag-worthy numbers
+  if (pct < 1) return { topPercent: Math.max(0.1, Math.round(pct * 10) / 10), beatPercent, rank };
+  return { topPercent: Math.ceil(pct), beatPercent, rank };
 }
 
 const cachedWrapped = unstable_cache(
   async (login: string): Promise<WrappedData> => {
     const base = await fetchFromGitHub(login);
-    const rank = await rankFor(base.contributions).catch(() => ({ topPercent: null, beatPercent: null }));
+    const rank = await rankFor(base.contributions).catch(() => NO_RANK);
     return { ...base, ...rank };
   },
-  ["wrapped-v4"],
+  ["wrapped-v5"],
   { revalidate: 60 * 60 * 6 },
 );
 
