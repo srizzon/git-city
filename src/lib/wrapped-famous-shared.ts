@@ -67,7 +67,7 @@ export const HERO_BR: { login: string; name: string; bio: string }[] = [
 ];
 
 /** Who the hero's headline asks about, per language. */
-export const HERO_RIVAL = { en: "dhh", pt: "filipedeschamps" };
+export const HERO_RIVAL = { en: "t3dotgg", pt: "filipedeschamps" };
 
 /** One row of the hero board. */
 export interface HeroRow {
