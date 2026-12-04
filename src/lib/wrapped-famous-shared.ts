@@ -24,7 +24,7 @@ export interface Famous {
 
 export const FAMOUS: Famous[] = [
   { login: "dhh", group: "tools", name: "DHH", bio: { en: "Created Ruby on Rails", pt: "Criou o Ruby on Rails" }, cards: ["total"] },
-  { login: "matz", group: "tools", name: "Matz", bio: { en: "Created Ruby", pt: "Criou o Ruby" }, cards: ["streak", "total"] },
+  { login: "matz", group: "tools", name: "Matz", bio: { en: "Created Ruby", pt: "Criou o Ruby" }, cards: ["dev-card", "streak", "total"] },
   { login: "shadcn", group: "web", name: "shadcn", bio: { en: "Made shadcn/ui", pt: "Criou o shadcn/ui" }, cards: ["hit", "total"] },
   { login: "taylorotwell", group: "tools", name: "Taylor Otwell", bio: { en: "Created Laravel", pt: "Criou o Laravel" }, cards: ["language", "total"] },
   { login: "antfu", group: "web", name: "Anthony Fu", bio: { en: "Vue, Vite and Nuxt core team; made Vitest", pt: "Time do Vue, Vite e Nuxt; criou o Vitest" }, cards: ["place", "total"] },

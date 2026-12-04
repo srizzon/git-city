@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { normalizeLogin } from "@/lib/wrapped-shared";
 import { getMe, setMe } from "@/lib/wrapped-me";
-import { FEATURED, GROUPS, type FamousEntry, type Tab } from "@/lib/wrapped-famous-shared";
+import { FAMOUS, FEATURED, GROUPS, type FamousEntry, type Tab } from "@/lib/wrapped-famous-shared";
 import { ACCENTS, FORMATS, renderCard, type Card } from "./px/cards";
 import { playlist } from "./px/stories/index-c";
 import { fontReady, loadAvatar, setLang, tr, type WLang } from "./px/core";
@@ -60,7 +60,10 @@ function useMap(needed: boolean) {
 export default function FamousDevs({ entries, lang }: { entries: FamousEntry[]; lang: WLang }) {
   setLang(lang);
   const devs = useMemo<Dev[]>(
-    () => entries.map((e) => {
+    () =>
+      entries.map((cached) => {
+        // Who they are and which card they lead with come from the list in code, not the 6-hour cache.
+        const e = { ...cached, famous: FAMOUS.find((f) => f.login === cached.famous.login) ?? cached.famous };
         const v = makeView(e.data, e.city, e.story, e.game);
         return { e, v, bio: e.famous.bio[lang], shots: shotsFor(v) };
       }),
@@ -92,8 +95,8 @@ export default function FamousDevs({ entries, lang }: { entries: FamousEntry[]; 
     });
     return out;
   }, [shown]);
-  // Colour by place in the row, so no two neighbours match.
-  const accentAt = (i: number) => i % ACCENTS.length;
+  // Colour by place in the row, so no two neighbours match; the dev card always in its own lime.
+  const accentAt = (i: number) => (shown[i]?.shots[tileAt[i]]?.story === "dev-card" ? 0 : i % ACCENTS.length);
   const keyOf = (d: Dev, i: number) => `${lang}:${d.e.data.login}:${tileAt[i]}:${accentAt(i)}:${map ? 1 : 0}`;
 
   // One card per dev in the open group, drawn one at a time so the first ones show quickly.
@@ -182,7 +185,7 @@ export default function FamousDevs({ entries, lang }: { entries: FamousEntry[]; 
         })}
       </ol>
 
-      {sel && <DevSheet dev={sel} start={tileAt[shown.indexOf(sel)] ?? 0} accent={accentAt(Math.max(0, shown.indexOf(sel)))} map={map} lang={lang} onClose={() => setOpen(null)} />}
+      {sel && <DevSheet dev={sel} start={tileAt[shown.indexOf(sel)] ?? 0} accent={(((accentAt(Math.max(0, shown.indexOf(sel))) - (tileAt[shown.indexOf(sel)] ?? 0)) % ACCENTS.length) + ACCENTS.length) % ACCENTS.length} map={map} lang={lang} onClose={() => setOpen(null)} />}
     </div>
   );
 }
