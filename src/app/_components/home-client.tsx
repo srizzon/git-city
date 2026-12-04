@@ -885,13 +885,11 @@ function HomeContent({ serverIsAdmin, townOfWeek }: HomeContentProps) {
 
   // Fly onboarding
   const [showDailyNudge, setShowDailyNudge] = useState(false);
-  const [showFlyHint, setShowFlyHint] = useState(false);
   const [showFlyResults, setShowFlyResults] = useState<{
     score: number; collected: number; maxCombo: number; timeBonus: number;
     isNewPB: boolean; rank: number; totalPilots: number;
   } | null>(null);
   const dailyNudgeTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const flyHintTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const flyResultsTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // A8: Ghost preview for own building
@@ -1145,8 +1143,8 @@ function HomeContent({ serverIsAdmin, townOfWeek }: HomeContentProps) {
   // Dismiss fly onboarding overlays when entering fly mode
   useEffect(() => {
     if (flyMode) {
-      setShowDailyNudge(false); setShowFlyHint(false); setShowFlyResults(null);
-      clearTimeout(dailyNudgeTimerRef.current); clearTimeout(flyHintTimerRef.current); clearTimeout(flyResultsTimerRef.current);
+      setShowDailyNudge(false); setShowFlyResults(null);
+      clearTimeout(dailyNudgeTimerRef.current); clearTimeout(flyResultsTimerRef.current);
     }
   }, [flyMode]);
 
@@ -2634,24 +2632,6 @@ function HomeContent({ serverIsAdmin, townOfWeek }: HomeContentProps) {
     return () => clearTimeout(dailyNudgeTimerRef.current);
   }, [loadStage, session, flyMode, introMode]);
 
-  // Feature 2: First-Fly Tooltip — show if user has never flown
-  useEffect(() => {
-    if (loadStage !== "done" || flyMode || introMode) return;
-    try {
-      if (localStorage.getItem("gitcity_fly_history") || localStorage.getItem("gitcity_fly_hint_seen")) return;
-    } catch { return; }
-    flyHintTimerRef.current = setTimeout(() => {
-      setShowFlyHint(true);
-      // Auto-dismiss after 10s
-      const autoDismiss = setTimeout(() => {
-        setShowFlyHint(false);
-        try { localStorage.setItem("gitcity_fly_hint_seen", "1"); } catch { }
-      }, 10000);
-      flyHintTimerRef.current = autoDismiss;
-    }, 5000);
-    return () => clearTimeout(flyHintTimerRef.current);
-  }, [loadStage, flyMode, introMode]);
-
   // Feature 3: First-Flight Controls Overlay — user-dismissed only (no auto-dismiss)
 
   // ?bench=N: draw the city padded to N buildings (render only; nothing else sees the copies).
@@ -4067,35 +4047,6 @@ function HomeContent({ serverIsAdmin, townOfWeek }: HomeContentProps) {
                     </button>
                     {/* Force Push Happy Hour badge on the Fly button */}
                     <ForcePushFlyBadge />
-                    {/* Feature 2: First-Fly Tooltip */}
-                    {showFlyHint && (
-                      <div className="absolute bottom-full left-1/2 z-30 mb-3 -translate-x-1/2 animate-[fade-in_0.3s_ease-out]">
-                        <div
-                          className="relative w-64 border-2 border-border bg-bg-raised px-4 py-3 text-center backdrop-blur-sm"
-                          style={{ borderColor: theme.accent + "60" }}
-                        >
-                          <p className="text-[10px] leading-relaxed text-cream normal-case">
-                            Fly over your city. Collect coins. Compete on the daily leaderboard.
-                          </p>
-                          <button
-                            onClick={() => {
-                              setShowFlyHint(false);
-                              clearTimeout(flyHintTimerRef.current);
-                              try { localStorage.setItem("gitcity_fly_hint_seen", "1"); } catch { }
-                            }}
-                            className="mt-2 px-3 py-1 text-[9px] text-bg"
-                            style={{ backgroundColor: theme.accent }}
-                          >
-                            Got it
-                          </button>
-                          {/* Downward arrow */}
-                          <div
-                            className="absolute top-full left-1/2 -translate-x-1/2 border-x-[6px] border-t-[6px] border-x-transparent"
-                            style={{ borderTopColor: theme.accent + "60" }}
-                          />
-                        </div>
-                      </div>
-                    )}
                   </div>
                 )}
               </div>
