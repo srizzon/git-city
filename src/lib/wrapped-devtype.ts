@@ -13,28 +13,13 @@ export interface DevType {
 type Rule = (d: WrappedData, s: WrappedStory | null, g: WrappedGame | null) => DevType | null;
 
 const n = (x: number, l: "en" | "pt") => x.toLocaleString(l === "pt" ? "pt-BR" : "en-US");
-const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+// "N in 10", never "%": the pixel fonts have no percent sign.
+const tens = (a: number, b: number) => (b ? Math.max(1, Math.min(9, Math.round((a / b) * 10))) : 0);
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const t = (id: string, en: string, pt: string, lineEn: string, linePt: string): DevType => ({ id, name: { en, pt }, line: { en: lineEn, pt: linePt } });
 
 const RULES: Rule[] = [
-  // Claude signed a fifth of the commits.
-  (_d, s) => {
-    const c = s?.ai.claude ?? 0;
-    if (!s || c < 5 || c / s.sampled < 0.2) return null;
-    return t("claude", "Claude's Co-founder", "Sócio do Claude",
-      `Claude signed ${c} of your commits. Ask for equity.`,
-      `O Claude assinou ${c} dos seus commits. Pede participação.`);
-  },
-  // Any other AI signed a fifth.
-  (_d, s) => {
-    if (!s) return null;
-    const other = s.ai.codex + s.ai.copilot + s.ai.cursor + s.ai.other;
-    if (other < 5 || other / s.sampled < 0.2) return null;
-    return t("ai", "Prompt Engineer", "Engenheiro de Prompt",
-      `An AI co-signed ${other} of your commits. You did the vibes.`,
-      `Uma IA assinou ${other} dos seus commits. Você entrou com a vibe.`);
-  },
+  // No AI rules: the vibe check (#19) owns AI, and the type comes right after it.
   // 30%+ of commits between midnight and 5am, their own clock.
   (_d, s) => {
     const h = s?.hours ?? [];
@@ -42,8 +27,8 @@ const RULES: Rule[] = [
     const night = sum(h.slice(0, 5));
     if (all < 20 || night / all < 0.3) return null;
     return t("night", "The Night Shift", "Turno da Madrugada",
-      `${pct(night, all)}% of your commits after midnight. Your bugs never sleep either.`,
-      `${pct(night, all)}% dos seus commits depois da meia-noite. Seus bugs também não dormem.`);
+      `${tens(night, all)} in 10 of your commits after midnight. Your bugs never sleep either.`,
+      `${tens(night, all)} em cada 10 commits depois da meia-noite. Seus bugs também não dormem.`);
   },
   // Brought town buildings down.
   (_d, _s, g) => {
@@ -110,8 +95,8 @@ const RULES: Rule[] = [
     const we = d.weekdays[0] + d.weekdays[6];
     if (all < 100 || we / all < 0.35) return null;
     return t("weekend", "Weekend Warrior", "Sem Fim de Semana",
-      `${pct(we, all)}% of your code on weekends. Saturday is just Monday in disguise.`,
-      `${pct(we, all)}% do código no fim de semana. Sábado é só uma segunda disfarçada.`);
+      `${tens(we, all)} in 10 of your commits on weekends. Saturday is just Monday in disguise.`,
+      `${tens(we, all)} em cada 10 commits no fim de semana. Sábado é só uma segunda disfarçada.`);
   },
   // One repo took almost everything.
   (d) => {
@@ -119,8 +104,8 @@ const RULES: Rule[] = [
     const top = d.topRepos[0];
     if (!top || all < 100 || top.commits / all < 0.85) return null;
     return t("loyal", "Ride or Die", "Casado com o Repo",
-      `${pct(top.commits, all)}% of your commits went to ${top.name}. That's a marriage.`,
-      `${pct(top.commits, all)}% dos commits foram pro ${top.name}. Isso é casamento.`);
+      `${tens(top.commits, all)} in 10 commits went to ${top.name}. That's a marriage.`,
+      `${tens(top.commits, all)} em cada 10 commits foram pro ${top.name}. Isso é casamento.`);
   },
   // Office hours: 70%+ between 9 and 18 on weekdays (hours from the sample, days from the calendar).
   (d, s) => {
@@ -130,8 +115,8 @@ const RULES: Rule[] = [
     const wk = sum(d.weekdays.slice(1, 6)) / Math.max(1, sum(d.weekdays));
     if (all < 20 || office / all < 0.7 || wk < 0.9) return null;
     return t("office", "Office Hours", "CLT Raiz",
-      `${pct(office, all)}% of your commits between 9 and 6. HR is proud.`,
-      `${pct(office, all)}% dos commits entre 9h e 18h. O RH te ama.`);
+      `${tens(office, all)} in 10 commits between 9 and 6. HR is proud.`,
+      `${tens(office, all)} em cada 10 commits entre 9h e 18h. O RH te ama.`);
   },
   // Many languages, none on top.
   (d) => {
