@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { WRAPPED_YEAR } from "@/lib/wrapped-shared";
-import VsForm from "@/components/wrapped/VsForm";
+import VsDuel from "@/components/wrapped/VsDuel";
 import HeroBoard from "@/components/wrapped/HeroBoard";
 import DotGlow from "@/components/wrapped/DotGlow";
 import FamousDevs from "@/components/wrapped/FamousDevs";
@@ -72,11 +72,7 @@ export default async function WrappedHome() {
 
       <section className="mt-16 border-t-[3px] border-border">
         <div className="mx-auto max-w-6xl px-5 py-14 sm:px-6 md:py-20">
-          <div className="max-w-xl">
-            <h2 className="text-3xl leading-tight text-cream sm:text-5xl">{t.vsTitle}</h2>
-            <p className="mt-4 mb-6 text-sm leading-relaxed text-muted normal-case sm:text-base">{t.vsSub}</p>
-            <VsForm lang={lang} />
-          </div>
+          <VsDuel lang={lang} title={t.vsTitle} sub={t.vsSub} />
         </div>
       </section>
 
