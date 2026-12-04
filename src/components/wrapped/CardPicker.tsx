@@ -39,8 +39,16 @@ export function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-/** `list`: a story's own cards (its Share button); without it, the end-of-Wrapped cards. */
-export default function CardPicker({ v, img, onBack, list, dy = 0 }: { v: View; img: HTMLImageElement; onBack: () => void; list?: Card[]; /** How far the 640 stage sits below the screen's top on a tall phone: the header and footer stay on the screen's edges. */ dy?: number }) {
+/** What a share sends: the post text, the link and the image's file name (without the card and format). */
+export interface ShareInfo {
+  text: string;
+  url: string;
+  file: string;
+}
+
+/** `list`: a story's own cards (its Share button); without it, the end-of-Wrapped cards.
+ * `share`: what the post says and links to; the dev's own Wrapped by default. No `onBack`, no back button. */
+export default function CardPicker({ v, img, onBack, list, dy = 0, share: info }: { v: View; img: HTMLImageElement; onBack?: () => void; list?: Card[]; /** How far the 640 stage sits below the screen's top on a tall phone: the header and footer stay on the screen's edges. */ dy?: number; share?: ShareInfo }) {
   const [map, setMap] = useState<BayMap | null>(null);
   const [ci, setCi] = useState(0);
   const [ai, setAi] = useState(0);
@@ -75,7 +83,8 @@ export default function CardPicker({ v, img, onBack, list, dy = 0 }: { v: View; 
   const thumbs = useMemo(() => cards.map((c) => renderCard(c, { v, img, acc, map }, fi, 2).toDataURL()), [cards, v, img, acc, map, fi, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const full = () => toBlob(renderCard(cards[at], { v, img, acc, map }, fi, EXPORT_SCALE));
-  const fileName = `git-city-wrapped-${v.login}-${cards[at].id}-${fi}.png`;
+  const sent = info ?? { text: shareLine(v), url: WRAPPED_HOME, file: `git-city-wrapped-${v.login}` };
+  const fileName = `${sent.file}-${cards[at].id}-${fi}.png`;
 
   async function share() {
     if (busy) return;
@@ -83,7 +92,7 @@ export default function CardPicker({ v, img, onBack, list, dy = 0 }: { v: View; 
     try {
       const blob = await full();
       const file = new File([blob], fileName, { type: "image/png" });
-      const data = { files: [file], text: `${shareLine(v)} ${WRAPPED_HOME}` };
+      const data = { files: [file], text: `${sent.text} ${sent.url}` };
       if (navigator.canShare?.(data)) {
         await navigator.share(data).catch(() => {});
       } else {
@@ -102,7 +111,7 @@ export default function CardPicker({ v, img, onBack, list, dy = 0 }: { v: View; 
     function onKey(e: KeyboardEvent) {
       if (e.key === "ArrowRight") setCi((c) => Math.min(cards.length - 1, c + 1));
       if (e.key === "ArrowLeft") setCi((c) => Math.max(0, c - 1));
-      if (e.key === "Escape") onBack();
+      if (e.key === "Escape") onBack?.();
     }
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -138,9 +147,9 @@ export default function CardPicker({ v, img, onBack, list, dy = 0 }: { v: View; 
           </button>
         ))}
       </div>
-      <button onClick={onBack} aria-label={tr("Back", "Voltar")} className="absolute flex items-center !border-0 !bg-transparent !p-0 text-[#8c8c9c] hover:text-[#e8dcc8]" style={{ top: 20 - dy, left: 36, width: 32, height: 32 }}>
+      {onBack && <button onClick={onBack} aria-label={tr("Back", "Voltar")} className="absolute flex items-center !border-0 !bg-transparent !p-0 text-[#8c8c9c] hover:text-[#e8dcc8]" style={{ top: 20 - dy, left: 36, width: 32, height: 32 }}>
         <ChevronLeft size={16} aria-hidden />
-      </button>
+      </button>}
 
       {cards.map((c, i) => {
         const off = i - at;
@@ -202,13 +211,13 @@ export default function CardPicker({ v, img, onBack, list, dy = 0 }: { v: View; 
           <div className="w-full space-y-4 border-t-[3px] border-[#2a2a30] bg-[#0d0d0f] p-5" onClick={stop}>
             <p className="text-[12px] normal-case leading-relaxed text-[#8c8c9c]">{tr("The image is saved. Post it with your link:", "A imagem foi salva. Poste com o seu link:")}</p>
             <div className="grid grid-cols-3 gap-2">
-              {shareTargets(WRAPPED_HOME, shareLine(v)).map((s) => (
+              {shareTargets(sent.url, sent.text).map((s) => (
                 <a key={s.name} href={s.href} target="_blank" rel="noopener noreferrer" className="border-[3px] border-[#2a2a30] py-2 text-center text-[11px] text-[#e8dcc8] hover:border-[#e8dcc8]">
                   {s.name}
                 </a>
               ))}
             </div>
-            <CopyButton value={WRAPPED_HOME} label={tr("Copy link", "Copiar link")} doneLabel={tr("Copied", "Copiado")} className="w-full !border-[#c8e64a] !bg-[#c8e64a] py-3 text-[12px] !text-[#0d0d0f]" />
+            <CopyButton value={sent.url} label={tr("Copy link", "Copiar link")} doneLabel={tr("Copied", "Copiado")} className="w-full !border-[#c8e64a] !bg-[#c8e64a] py-3 text-[12px] !text-[#0d0d0f]" />
           </div>
         </div>
       )}
