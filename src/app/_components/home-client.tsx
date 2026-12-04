@@ -1,6 +1,6 @@
 "use client";
 
-import WrappedHomeCard, { type WrappedTeaser } from "@/components/wrapped/WrappedHomeCard";
+import WrappedHomeCard from "@/components/wrapped/WrappedHomeCard";
 import { useState, useCallback, useEffect, useRef, useMemo, useSyncExternalStore, Suspense, type ComponentProps } from "react";
 import { Menu, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -65,7 +65,6 @@ import {
   identifyUser,
   trackSignInClicked,
   trackBuildingClaimed,
-  trackFreeItemClaimed,
   trackBuildingClicked,
   trackKudosSent,
   trackSearchUsed,
@@ -540,11 +539,9 @@ interface HomeContentProps {
   serverIsAdmin: boolean;
   /** The plaza monument's town (null: the empty "your town here" monument). */
   townOfWeek: TownOfWeek | null;
-  /** Git City Wrapped's card in the top slot: how many opened theirs, the last faces. */
-  wrapped: WrappedTeaser | null;
 }
 
-function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
+function HomeContent({ serverIsAdmin, townOfWeek }: HomeContentProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const userParam = searchParams.get("user");
@@ -811,7 +808,6 @@ function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
   const [purchasedItem, setPurchasedItem] = useState<string | null>(null);
   const [selectedBuilding, setSelectedBuilding] = useState<CityBuilding | null>(null);
   const [giftClaimed, setGiftClaimed] = useState(false);
-  const [claimingGift, setClaimingGift] = useState(false);
   const [feedEvents, setFeedEvents] = useState<FeedEvent[]>([]);
   const [feedPanelOpen, setFeedPanelOpen] = useState(false);
   // Visible feedback while opening a dev from the activity feed (the search
@@ -2531,21 +2527,6 @@ function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
     }
   };
 
-  const handleClaimFreeGift = async () => {
-    if (claimingGift) return;
-    setClaimingGift(true);
-    try {
-      const res = await fetch("/api/claim-free-item", { method: "POST" });
-      if (res.ok) {
-        trackFreeItemClaimed();
-        await reloadCity();
-        setGiftClaimed(true);
-      }
-    } finally {
-      setClaimingGift(false);
-    }
-  };
-
   // Determine if the logged-in user can claim their building
   const myBuilding = authLogin
     ? buildings.find((b) => b.login.toLowerCase() === authLogin)
@@ -2555,12 +2536,6 @@ function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
   // Every "Shop" / "Visit Shop" button goes to the public store (browse + buy).
   // Customizing a building is a separate screen (/shop/[login]/customize).
   const shopHref = "/shop";
-
-  // Show free gift CTA when user claimed but hasn't picked up the free item
-  const hasFreeGift =
-    !!session &&
-    !!myBuilding?.claimed &&
-    !myBuilding.owned_items.includes("flag");
 
   // Streak auto check-in (1x per browser session)
   const { streakData } = useStreakCheckin(session, !!myBuilding?.claimed);
@@ -3961,7 +3936,7 @@ function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
                   }}
                 />
               ) : (
-                <WrappedHomeCard teaser={wrapped} />
+                <WrappedHomeCard />
               )}
             </div>
 
@@ -4055,22 +4030,6 @@ function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
           {/* Center - Explore buttons + Shop + Auth */}
           {buildings.length > 0 && (
             <div className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-3">
-              {/* Free Gift CTA — above primary actions */}
-              {hasFreeGift && (
-                <button
-                  onClick={handleClaimFreeGift}
-                  disabled={claimingGift}
-                  className="gift-cta btn-press px-7 py-3 text-xs sm:py-3.5 sm:text-sm text-bg disabled:opacity-60"
-                  style={{
-                    backgroundColor: theme.accent,
-                    ["--gift-glow-color" as string]: theme.accent + "66",
-                    ["--gift-shadow-color" as string]: theme.shadow,
-                  }}
-                >
-                  {claimingGift ? "Opening..." : "\uD83C\uDF81 Open Free Gift!"}
-                </button>
-              )}
-
               {/* Primary actions */}
               <div className="grid w-full max-w-md grid-cols-2 gap-3 sm:gap-4">
                 <button
@@ -6255,13 +6214,12 @@ function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
 interface HomeClientProps {
   isAdmin: boolean;
   townOfWeek: TownOfWeek | null;
-  wrapped: WrappedTeaser | null;
 }
 
-export default function HomeClient({ isAdmin, townOfWeek, wrapped }: HomeClientProps) {
+export default function HomeClient({ isAdmin, townOfWeek }: HomeClientProps) {
   return (
     <Suspense>
-      <HomeContent serverIsAdmin={isAdmin} townOfWeek={townOfWeek} wrapped={wrapped} />
+      <HomeContent serverIsAdmin={isAdmin} townOfWeek={townOfWeek} />
     </Suspense>
   );
 }
