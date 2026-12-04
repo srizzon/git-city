@@ -20,11 +20,11 @@
     "nextjs"
   ],
   "scripts": {
-    "dev": "next dev -p 3001 --webpack",
-    "dev:portless": "portless run next dev --webpack",
-    "dev:portless:prod": "portless run dotenv -e .env.prod -- next dev --webpack",
-    "dev:prod": "dotenv -e .env.prod -- next dev -p 3001 --webpack",
-    "dev:staging": "dotenv -e .env.dev -- next dev -p 3001 --webpack",
+    "dev": "next dev -p 3001",
+    "dev:portless": "portless run next dev",
+    "dev:portless:prod": "portless run dotenv -e .env.prod -- next dev",
+    "dev:prod": "dotenv -e .env.prod -- next dev -p 3001",
+    "dev:staging": "dotenv -e .env.dev -- next dev -p 3001",
     "build": "next build --webpack",
     "start": "next start",
     "db:up": "supabase migration up",
@@ -34,7 +34,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "reel": "dotenv -e .env.prod -- node src/lib/reel/cli/run.mjs",
-    "reel:studio": "dotenv -e .env.prod -- next dev -p 3002 --webpack",
+    "reel:studio": "dotenv -e .env.prod -- next dev -p 3002",
     "trailer:export": "node .claude/skills/gg/kit/tools/export.mjs",
     "trailer:audio": "node .claude/skills/gg/kit/tools/music.mjs public/trailer/towns-teaser.wav gitcity soon && node .claude/skills/gg/kit/tools/music.mjs public/trailer/demo.wav gitcity demo && node .claude/skills/gg/kit/tools/sfx.mjs public/trailer/sfx"
   },

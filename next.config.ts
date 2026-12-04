@@ -51,6 +51,12 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  turbopack: {
+    resolveAlias: {
+      "pino-pretty": "./src/lib/empty-module.ts",
+      "@react-native-async-storage/async-storage": "./src/lib/empty-module.ts",
+    },
+  },
   webpack: (config: WebpackConfig) => {
     config.resolve = config.resolve ?? {};
     config.resolve.alias = {
