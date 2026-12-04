@@ -71,7 +71,7 @@ export async function getWrappedProof(year: number): Promise<WrappedProof | null
   const sb = getSupabaseAdmin();
   const [{ count, error }, { data }] = await Promise.all([
     sb.from("wrapped_opens").select("login", { count: "exact", head: true }).eq("year", year),
-    sb.from("wrapped_opens").select("login, avatar_url").eq("year", year).order("first_at", { ascending: false }).limit(20),
+    sb.from("wrapped_opens").select("login, avatar_url").eq("year", year).order("first_at", { ascending: false }).limit(60),
   ]);
   if (error || !count) return null;
   return { total: count, latest: data ?? [] };

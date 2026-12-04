@@ -7,6 +7,8 @@ import DotGlow from "@/components/wrapped/DotGlow";
 import FamousDevs from "@/components/wrapped/FamousDevs";
 import LangSwitch from "@/components/wrapped/LangSwitch";
 import { getFamous, getHeroBoard } from "@/lib/wrapped-famous";
+import { getWrappedProof } from "@/lib/wrapped-building";
+import LiveWall from "@/components/wrapped/LiveWall";
 import { getWrappedLang } from "@/lib/wrapped-lang";
 
 const COPY = {
@@ -43,7 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function WrappedHome() {
   const lang = await getWrappedLang();
-  const [board, book] = await Promise.all([getHeroBoard(lang).catch(() => []), getFamous().catch(() => [])]);
+  const [board, book, proof] = await Promise.all([getHeroBoard(lang).catch(() => []), getFamous().catch(() => []), getWrappedProof(WRAPPED_YEAR).catch(() => null)]);
   const t = COPY[lang];
 
   return (
@@ -56,6 +58,12 @@ export default async function WrappedHome() {
       <DotGlow className="border-t-[3px] border-border">
         <HeroBoard lang={lang} rows={board} />
       </DotGlow>
+
+      <LiveWall
+        lang={lang}
+        total={proof?.total ?? 0}
+        latest={(proof?.latest ?? []).map((d) => ({ login: d.login, avatar: d.avatar_url ?? `https://github.com/${d.login}.png?size=96` }))}
+      />
 
       {book.length > 0 && (
         <section className="border-t-[3px] border-border">
