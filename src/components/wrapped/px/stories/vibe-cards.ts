@@ -29,7 +29,9 @@ const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
 
 // ─── 1. Type: the vibe word, then one square per sampled commit, the AI-signed ones lit ──
 
-const OFF = "#222228";
+// The grids light every square: yours by hand in the accent, the AI's in cream (grey when the accent is cream),
+// so a year with no AI is a full grid, not an empty one.
+const aiTone = (acc: string) => (acc === CREAM ? MUTED : CREAM);
 /** A seeded shuffle of 0..n-1, so the same dev always gets the same grid. */
 function order(n: number, seed: string): number[] {
   let h = 2166136261;
@@ -72,17 +74,16 @@ function typeCard(v: View): Card {
       const gw = cols * cell - gap, gh = rows * cell - gap;
       const x0 = Math.round((W - gw) / 2), y0 = Math.round(top + (BH - gh) / 2);
       const lit = new Set(order(n, v.login).slice(0, V.signed));
-      for (let i = 0; i < n; i++) rect(g, x0 + (i % cols) * cell, y0 + Math.floor(i / cols) * cell, cell - gap, cell - gap, lit.has(i) ? acc : OFF);
+      for (let i = 0; i < n; i++) rect(g, x0 + (i % cols) * cell, y0 + Math.floor(i / cols) * cell, cell - gap, cell - gap, lit.has(i) ? aiTone(acc) : acc);
       // Legend: what a square is.
       const L1 = tr(`${fmt(V.signed)} ${V.claude ? "with Claude" : "with AI"}`, `${fmt(V.signed)} ${V.claude ? "com o Claude" : "com IA"}`);
       const L2 = tr(`${fmt(V.sampled - V.signed)} by hand`, `${fmt(V.sampled - V.signed)} na mão`);
       const w1 = widthOf(L1, 12, "bold"), w2 = widthOf(L2, 12, "bold");
       let lx = Math.round((W - (16 + w1 + 28 + 16 + w2)) / 2);
-      rect(g, lx, legY, 10, 10, acc);
+      rect(g, lx, legY, 10, 10, aiTone(acc));
       text(L1, 12, CREAM, { top: legY, left: lx + 16 }, "bold").draw(g);
       lx += 16 + w1 + 28;
-      rect(g, lx, legY, 10, 10, OFF);
-      rect(g, lx, legY, 10, 1, "#3a3a44");
+      rect(g, lx, legY, 10, 10, acc);
       text(L2, 12, CREAM, { top: legY, left: lx + 16 }, "bold").draw(g);
       // The joke, one beat per line.
       const J = joke(V), cut = J.search(/[,.] /);
@@ -132,7 +133,7 @@ function revealCard(v: View): Card {
   };
 }
 
-// ─── 3. Hundred: 100 squares, the AI co-authored ones in the accent ──────────────────
+// ─── 3. Hundred: 100 squares, yours in the accent, the AI co-authored ones in cream ──────
 
 function hundredCard(v: View): Card {
   return {
@@ -147,7 +148,7 @@ function hundredCard(v: View): Card {
       const C = 24, GAP = 4, GH = 10 * (C + GAP) - GAP;
       const blockH = GH + 24 + 12 + 12 + 12;
       const GY = Math.round(L.bottom + (488 - L.bottom - blockH) / 2);
-      for (let i = 0; i < 100; i++) rect(g, TEXT_EDGE + (i % 10) * (C + GAP), GY + Math.floor(i / 10) * (C + GAP), C, C, i < pct ? acc : OTHER);
+      for (let i = 0; i < 100; i++) rect(g, TEXT_EDGE + (i % 10) * (C + GAP), GY + Math.floor(i / 10) * (C + GAP), C, C, i < pct ? aiTone(acc) : acc);
       const a = ai(vibeOf(v));
       const k = text(pct === 0 ? tr("None are the AI's. I swear.", "Nenhum é da IA. Juro.") : tr(`${pct} are ${a.en}'s.`, `${pct} são d${a.pt}.`), 12, CREAM, { top: GY + GH + 24, left: TEXT_EDGE });
       k.draw(g);
