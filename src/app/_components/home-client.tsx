@@ -1,5 +1,6 @@
 "use client";
 
+import WrappedHomeCard, { type WrappedTeaser } from "@/components/wrapped/WrappedHomeCard";
 import { useState, useCallback, useEffect, useRef, useMemo, useSyncExternalStore, Suspense, type ComponentProps } from "react";
 import { Menu, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -155,7 +156,6 @@ const RabbitCompletion = dynamic(() => import("@/components/RabbitCompletion"), 
 const LevelUpToast = dynamic(() => import("@/components/LevelUpToast"), { ssr: false });
 
 // Feature flags — flip to switch milestone banner
-const MILESTONE_MODE: "stars" | "devs" = "devs"; // "stars" = GitHub stars road to 1K, "devs" = total developers
 
 const THEMES = [
   { name: "Emerald", accent: "#f0c060", shadow: "#806020" },
@@ -543,9 +543,11 @@ interface HomeContentProps {
   serverIsAdmin: boolean;
   /** The plaza monument's town (null: the empty "your town here" monument). */
   townOfWeek: TownOfWeek | null;
+  /** Git City Wrapped's card in the top slot: how many opened theirs, the last faces. */
+  wrapped: WrappedTeaser | null;
 }
 
-function HomeContent({ serverIsAdmin, townOfWeek }: HomeContentProps) {
+function HomeContent({ serverIsAdmin, townOfWeek, wrapped }: HomeContentProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const userParam = searchParams.get("user");
@@ -4002,9 +4004,8 @@ function HomeContent({ serverIsAdmin, townOfWeek }: HomeContentProps) {
               </p>
             </div>
 
-            {/* Milestone progress banner — hidden on mobile to reduce clutter */}
-            {/* During live boss event, the BossInvasionCard takes over this slot */}
-            <div className="hidden sm:flex sm:justify-center w-full">
+            {/* Git City Wrapped's card (the milestone banner's old slot); a live boss event takes it over */}
+            <div className={`${bossPreview?.mode === "live" ? "hidden sm:flex" : "flex"} justify-center w-full`}>
               {bossPreview?.mode === "live" ? (
                 <BossInvasionCard
                   accentColor={theme.accent}
@@ -4020,101 +4021,8 @@ function HomeContent({ serverIsAdmin, townOfWeek }: HomeContentProps) {
                     setFlyElapsedSec(0);
                   }}
                 />
-              ) : MILESTONE_MODE === "stars" ? (
-                // ── GitHub Stars mode ──
-                (() => {
-                  if (starCount == null) return null;
-                  const STAR_MILESTONES = [100, 250, 500, 1000, 2500, 5000];
-                  const target = STAR_MILESTONES.find((m) => starCount < m);
-                  if (!target) return null;
-                  const prev = STAR_MILESTONES[STAR_MILESTONES.indexOf(target) - 1] ?? 0;
-                  const progress = ((starCount - prev) / (target - prev)) * 100;
-                  const remaining = target - starCount;
-                  const label = target >= 1000 ? `${target / 1000}K` : target.toLocaleString();
-                  return (
-                    <a
-                      href="https://github.com/srizzon/git-city"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block w-full max-w-sm group"
-                    >
-                      <div className="border-2 border-border bg-bg/80 px-4 py-3 backdrop-blur-sm transition-colors group-hover:border-[var(--hover-border)]" style={{ "--hover-border": theme.accent } as React.CSSProperties}>
-                        <div className="mb-2 flex items-baseline justify-between">
-                          <span className="text-[9px] tracking-wider" style={{ color: theme.accent }}>
-                            ROAD TO {label} STARS
-                          </span>
-                          <span className="text-[9px] text-cream/60">
-                            {remaining.toLocaleString()} to go
-                          </span>
-                        </div>
-                        <div className="relative h-2.5 w-full overflow-hidden border-2 border-border bg-bg">
-                          <div
-                            className="absolute inset-y-0 left-0 transition-all duration-1000"
-                            style={{
-                              width: `${progress}%`,
-                              backgroundColor: theme.accent,
-                              boxShadow: `0 0 8px ${theme.accent}60`,
-                            }}
-                          />
-                        </div>
-                        <div className="mt-2 flex items-baseline justify-between">
-                          <span className="text-[10px] text-cream">
-                            {starCount.toLocaleString()} <span className="text-cream/40">/ {target.toLocaleString()}</span>
-                          </span>
-                          <span className="text-[8px] text-cream/40 normal-case group-hover:text-cream/60 transition-colors">
-                            Star us on GitHub
-                          </span>
-                        </div>
-                      </div>
-                    </a>
-                  );
-                })()
               ) : (
-                // ── Total Developers mode ──
-                (() => {
-                  const MILESTONES = [10000, 20000, 50000, 100000];
-                  const count = stats.total_developers;
-                  if (count <= 0) return null;
-
-                  const target = MILESTONES.find((m) => count < m);
-                  if (!target) return null;
-                  const prev = MILESTONES[MILESTONES.indexOf(target) - 1] ?? 0;
-                  const progress = ((count - prev) / (target - prev)) * 100;
-                  const remaining = target - count;
-                  const label = target >= 1000 ? `${target / 1000}K` : target.toLocaleString();
-                  return (
-                    <div className="w-full max-w-sm">
-                      <div className="border-[2px] border-border bg-bg/80 px-4 py-3 backdrop-blur-sm">
-                        <div className="mb-2 flex items-baseline justify-between">
-                          <span className="text-[9px] tracking-wider" style={{ color: theme.accent }}>
-                            ROAD TO {label}
-                          </span>
-                          <span className="text-[9px] text-cream/60">
-                            {remaining.toLocaleString()} to go
-                          </span>
-                        </div>
-                        <div className="relative h-2.5 w-full overflow-hidden border-[2px] border-border bg-bg">
-                          <div
-                            className="absolute inset-y-0 left-0 transition-all duration-1000"
-                            style={{
-                              width: `${progress}%`,
-                              backgroundColor: theme.accent,
-                              boxShadow: `0 0 8px ${theme.accent}60`,
-                            }}
-                          />
-                        </div>
-                        <div className="mt-2 flex items-baseline justify-between">
-                          <span className="text-[10px] text-cream">
-                            {count.toLocaleString()} <span className="text-cream/40">/ {target.toLocaleString()}</span>
-                          </span>
-                          <span className="text-[8px] text-cream/40 normal-case">
-                            Something unlocks at {label}...
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })()
+                <WrappedHomeCard teaser={wrapped} />
               )}
             </div>
 
@@ -4340,13 +4248,6 @@ function HomeContent({ serverIsAdmin, townOfWeek }: HomeContentProps) {
                   style={{ color: theme.accent }}
                 >
                   &#9819; Leaderboard
-                </Link>
-                <Link
-                  href="/wrapped"
-                  className="btn-press border-[3px] border-border bg-bg/80 px-4 py-1.5 text-[10px] backdrop-blur-sm transition-colors hover:border-border-light"
-                  style={{ color: theme.accent }}
-                >
-                  Wrapped
                 </Link>
                 {SHOW_TOWNS && (
                   <Link
@@ -6534,12 +6435,13 @@ function HomeContent({ serverIsAdmin, townOfWeek }: HomeContentProps) {
 interface HomeClientProps {
   isAdmin: boolean;
   townOfWeek: TownOfWeek | null;
+  wrapped: WrappedTeaser | null;
 }
 
-export default function HomeClient({ isAdmin, townOfWeek }: HomeClientProps) {
+export default function HomeClient({ isAdmin, townOfWeek, wrapped }: HomeClientProps) {
   return (
     <Suspense>
-      <HomeContent serverIsAdmin={isAdmin} townOfWeek={townOfWeek} />
+      <HomeContent serverIsAdmin={isAdmin} townOfWeek={townOfWeek} wrapped={wrapped} />
     </Suspense>
   );
 }
