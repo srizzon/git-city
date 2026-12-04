@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { setMe } from "@/lib/wrapped-me";
 import { normalizeLogin, WRAPPED_YEAR } from "@/lib/wrapped-shared";
 import { HERO_RIVAL, type HeroRow } from "@/lib/wrapped-famous-shared";
 
@@ -24,6 +25,7 @@ function YouRow({ lang }: { lang: Lang }) {
           e.preventDefault();
           const login = normalizeLogin(value);
           if (!login) return setError(true);
+          setMe(login);
           setBusy(true);
           router.push(`/wrapped/${login}`);
         }}

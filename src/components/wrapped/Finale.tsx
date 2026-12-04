@@ -22,7 +22,8 @@ export default function Finale({
   onCards: () => void;
 }) {
   const router = useRouter();
-  const [friend, setFriend] = useState("");
+  // Sent here from the landing's wall to compare with someone: their login waits in the box.
+  const [friend, setFriend] = useState(() => (typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("vs") ?? ""));
   const [error, setError] = useState(false);
 
   function compare(e: React.FormEvent) {

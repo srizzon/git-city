@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { WRAPPED_YEAR } from "@/lib/wrapped-shared";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { normalizeLogin, WRAPPED_YEAR } from "@/lib/wrapped-shared";
+import { getMe, setMe } from "@/lib/wrapped-me";
 import { useWrappedLive } from "./useWrappedLive";
 
 // The landing's FOMO section: how many devs already unwrapped, how many are in a
@@ -22,6 +24,16 @@ export default function LiveWall({ lang, total, latest }: { lang: Lang; total: n
   const [faces, setFaces] = useState<Face[]>(latest.slice(0, MAX));
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const count = total;
+  const router = useRouter();
+  // The visitor's own login once they unwrapped theirs here; faces then go straight to a comparison.
+  const [me, setMeState] = useState<string | null>(null);
+  useEffect(() => setMeState(getMe()), []);
+  // A face tapped before the visitor unwrapped theirs: they unwrap first, then compare with it.
+  const [target, setTarget] = useState<string | null>(null);
+  const [mine, setMine] = useState("");
+  const [bad, setBad] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const hrefFor = (login: string) => (!me ? `/wrapped/${login}` : me === login ? `/wrapped/${me}` : `/wrapped/vs/${me}/${login}`);
 
   // A dev who just opened theirs jumps to the front of the wall. The total stays the server's:
   // the room can't tell a first open from a repeat.
@@ -65,9 +77,47 @@ export default function LiveWall({ lang, total, latest }: { lang: Lang; total: n
                 <span className="text-lime">{fmt(count)}</span> {t(`devs already unwrapped their ${WRAPPED_YEAR}`, `devs já abriram o ${WRAPPED_YEAR} deles`)}
               </h2>
             )}
-            <p className="mt-6 max-w-sm text-base leading-relaxed text-warm normal-case sm:text-lg">
-              {t("Tap a face to watch their year.", "Toque num rosto pra ver o ano da pessoa.")}
-            </p>
+            {target ? (
+              <form
+                className="mt-6 max-w-md"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const login = normalizeLogin(mine);
+                  if (!login) return setBad(true);
+                  setMe(login);
+                  router.push(`/wrapped/${login}?vs=${target}`);
+                }}
+              >
+                <p className="text-base leading-relaxed text-cream normal-case sm:text-lg">
+                  {t(`To compare with @${target}, unwrap yours first.`, `Pra comparar com @${target}, abra o seu primeiro.`)}
+                </p>
+                <div className="mt-4 flex gap-2">
+                  <input
+                    ref={input}
+                    value={mine}
+                    onChange={(e) => {
+                      setMine(e.target.value);
+                      setBad(false);
+                    }}
+                    placeholder={t("@your-github", "@seu-github")}
+                    aria-label={t("Your GitHub username", "Seu usuário do GitHub")}
+                    aria-invalid={bad}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className="min-w-0 flex-1 border-[3px] border-lime bg-bg-raised px-4 py-3 text-base text-cream normal-case placeholder:text-dim focus:outline-none"
+                  />
+                  <button type="submit" className="shrink-0 bg-lime px-4 text-sm text-bg transition-[background-color,transform] duration-150 ease-out hover:bg-cream active:scale-[0.97]">
+                    {t("Unwrap mine", "Abrir o meu")}
+                  </button>
+                </div>
+                {bad && <p className="mt-2 text-xs text-red-400 normal-case">{t("That isn't a GitHub username.", "Isso não é um usuário do GitHub.")}</p>}
+              </form>
+            ) : (
+              <p className="mt-6 max-w-sm text-base leading-relaxed text-warm normal-case sm:text-lg">
+                {t("Tap a face to put your year next to theirs.", "Toque num rosto pra comparar seu ano com o da pessoa.")}
+              </p>
+            )}
           </div>
           <div className="grid grid-cols-8 gap-1 sm:grid-cols-10">
             {faces.map((f) => {
@@ -76,8 +126,14 @@ export default function LiveWall({ lang, total, latest }: { lang: Lang; total: n
               return (
                 <a
                   key={f.login}
-                  href={`/wrapped/${f.login}`}
-                  title={`@${f.login}`}
+                  href={hrefFor(f.login)}
+                  onClick={(e) => {
+                    if (me) return;
+                    e.preventDefault();
+                    setTarget(f.login);
+                    requestAnimationFrame(() => input.current?.focus());
+                  }}
+                  title={me && me !== f.login ? t(`Compare with @${f.login}`, `Comparar com @${f.login}`) : `@${f.login}`}
                   className={`relative block aspect-square ${isNew ? "lw-new" : ""}`}
                   style={{ outline: on || isNew ? "3px solid var(--color-lime)" : "none", outlineOffset: -3 }}
                 >

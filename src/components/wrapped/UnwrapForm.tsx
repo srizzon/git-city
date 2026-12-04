@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { setMe } from "@/lib/wrapped-me";
 import { normalizeLogin, WRAPPED_YEAR } from "@/lib/wrapped-shared";
 
 export default function UnwrapForm({ lang = "en" }: { lang?: "en" | "pt" }) {
@@ -16,6 +17,7 @@ export default function UnwrapForm({ lang = "en" }: { lang?: "en" | "pt" }) {
     const login = normalizeLogin(value);
     if (!login) return setError(t("That isn't a GitHub username.", "Isso não é um usuário do GitHub."));
     setError(null);
+    setMe(login);
     setBusy(true);
     router.push(`/wrapped/${login}`);
   }
