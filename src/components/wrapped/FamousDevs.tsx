@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { normalizeLogin } from "@/lib/wrapped-shared";
 import { getMe, setMe } from "@/lib/wrapped-me";
-import { GROUPS, type FamousEntry, type Group } from "@/lib/wrapped-famous-shared";
+import { FEATURED, GROUPS, type FamousEntry, type Tab } from "@/lib/wrapped-famous-shared";
 import { ACCENTS, FORMATS, renderCard, type Card } from "./px/cards";
 import { playlist } from "./px/stories/index-c";
 import { fontReady, loadAvatar, setLang, tr, type WLang } from "./px/core";
@@ -38,8 +38,16 @@ function shotsFor(v: View): Shot[] {
     .filter((x): x is Shot => !!x.card);
 }
 
-/** Where the dev's tile and sheet open: the first of their picked stories they have. */
-const pickAt = (shots: Shot[], picks: string[]) => Math.max(0, shots.findIndex((x) => x.story === picks.find((p) => shots.some((y) => y.story === p))));
+/** After a dev's own picks, the stories whose cards look best on a tile; the title card is the last resort. */
+const FALLBACK = ["streak", "language", "place", "hit", "vibe", "repos-1", "growth", "dev-card", "total"];
+
+/** Where the dev's tile and sheet open: the first of their picks they have, skipping the stories
+ * the tiles right before it already show, so a row never repeats a card. */
+function pickAt(shots: Shot[], picks: string[], avoid: string[] = []): number {
+  const order = [...picks, ...FALLBACK].filter((p) => shots.some((x) => x.story === p));
+  const story = order.find((p) => !avoid.includes(p)) ?? order[0];
+  return Math.max(0, shots.findIndex((x) => x.story === story));
+}
 
 function useMap(needed: boolean) {
   const [map, setMap] = useState<BayMap | null>(null);
@@ -59,16 +67,32 @@ export default function FamousDevs({ entries, lang }: { entries: FamousEntry[]; 
     [entries, lang],
   );
   const map = useMap(devs.some((d) => d.v.lot));
-  const groups = GROUPS.filter((g) => devs.some((d) => d.e.famous.group === g.id));
-  const [group, setGroup] = useState<Group>(groups[0]?.id ?? "tools");
+  const groups = GROUPS.filter((g) => g.id === "all" || devs.some((d) => d.e.famous.group === g.id));
+  const [group, setGroup] = useState<Tab>("all");
   const [open, setOpen] = useState<string | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const drawnKeys = useRef(new Set<string>());
   const row = useRef<HTMLOListElement>(null);
-  const shown = useMemo(() => devs.filter((d) => d.e.famous.group === group), [devs, group]);
+  const shown = useMemo(() => {
+    if (group !== "all") return devs.filter((d) => d.e.famous.group === group);
+    const rank = (d: Dev) => {
+      const i = FEATURED.indexOf(d.e.data.login);
+      return i < 0 ? FEATURED.length : i;
+    };
+    return [...devs].sort((a, b) => rank(a) - rank(b));
+  }, [devs, group]);
+  // Each tile's card, chosen along the row so neighbours never show the same story.
+  const tileAt = useMemo(() => {
+    const out: number[] = [];
+    shown.forEach((d, i) => {
+      const avoid = out.slice(Math.max(0, i - 2), i).map((at, k) => shown[Math.max(0, i - 2) + k].shots[at]?.story ?? "");
+      out.push(pickAt(d.shots, d.e.famous.cards, avoid));
+    });
+    return out;
+  }, [shown]);
   // Colour by place in the row, so no two neighbours match.
   const accentAt = (i: number) => i % ACCENTS.length;
-  const keyOf = (d: Dev, i: number) => `${lang}:${d.e.data.login}:${accentAt(i)}:${map ? 1 : 0}`;
+  const keyOf = (d: Dev, i: number) => `${lang}:${d.e.data.login}:${tileAt[i]}:${accentAt(i)}:${map ? 1 : 0}`;
 
   // One card per dev in the open group, drawn one at a time so the first ones show quickly.
   useEffect(() => {
@@ -76,10 +100,10 @@ export default function FamousDevs({ entries, lang }: { entries: FamousEntry[]; 
     (async () => {
       await fontReady();
       for (const [i, d] of shown.entries()) {
-        const key = `${lang}:${d.e.data.login}:${accentAt(i)}:${map ? 1 : 0}`;
+        const key = keyOf(d, i);
         if (!live) return;
         if (drawnKeys.current.has(key)) continue;
-        const shot = d.shots[pickAt(d.shots, d.e.famous.cards)];
+        const shot = d.shots[tileAt[i]];
         if (!shot) continue;
         const [img] = await Promise.all([loadAvatar(d.e.data.avatarUrl), shot.card.ready]);
         if (!live) return;
@@ -92,9 +116,9 @@ export default function FamousDevs({ entries, lang }: { entries: FamousEntry[]; 
     return () => {
       live = false;
     };
-  }, [shown, map, lang]);
+  }, [shown, tileAt, map, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  function pickGroup(g: Group) {
+  function pickGroup(g: Tab) {
     setGroup(g);
     row.current?.scrollTo({ left: 0 });
   }
@@ -156,16 +180,16 @@ export default function FamousDevs({ entries, lang }: { entries: FamousEntry[]; 
         })}
       </ol>
 
-      {sel && <DevSheet dev={sel} accent={accentAt(Math.max(0, shown.indexOf(sel)))} map={map} lang={lang} onClose={() => setOpen(null)} />}
+      {sel && <DevSheet dev={sel} start={tileAt[shown.indexOf(sel)] ?? 0} accent={accentAt(Math.max(0, shown.indexOf(sel)))} map={map} lang={lang} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
-function DevSheet({ dev, accent, map, lang, onClose }: { dev: Dev; accent: number; map: BayMap | null; lang: WLang; onClose: () => void }) {
+function DevSheet({ dev, start, accent, map, lang, onClose }: { dev: Dev; start: number; accent: number; map: BayMap | null; lang: WLang; onClose: () => void }) {
   const router = useRouter();
   const { e, v } = dev;
   const cards = useMemo<Card[]>(() => dev.shots.map((x) => x.card), [dev.shots]);
-  const [at, setAt] = useState(() => pickAt(dev.shots, e.famous.cards));
+  const [at, setAt] = useState(start);
   const [srcs, setSrcs] = useState<string[]>([]);
   const [you, setYou] = useState("");
   // Saved once the visitor unwrapped theirs; without it they unwrap first and compare at the end.

@@ -3,7 +3,10 @@ import type { WrappedCity, WrappedData, WrappedGame, WrappedStory } from "@/lib/
 // The landing's famous devs (safe for the client): who they are and their groups.
 
 export type Group = "tools" | "web" | "ai" | "creators";
-export const GROUPS: { id: Group; en: string; pt: string }[] = [
+/** The carousel's tabs: everyone first, then each group. */
+export type Tab = "all" | Group;
+export const GROUPS: { id: Tab; en: string; pt: string }[] = [
+  { id: "all", en: "All", pt: "Todos" },
   { id: "tools", en: "Languages & tools", pt: "Linguagens e ferramentas" },
   { id: "web", en: "Web", pt: "Web" },
   { id: "ai", en: "AI", pt: "IA" },
@@ -33,7 +36,7 @@ export const FAMOUS: Famous[] = [
   { login: "Jarred-Sumner", group: "tools", name: "Jarred Sumner", bio: { en: "Created Bun", pt: "Criou o Bun" }, cards: ["place", "total"] },
   { login: "ggerganov", group: "ai", name: "Georgi Gerganov", bio: { en: "Made llama.cpp: LLMs on your laptop", pt: "Criou o llama.cpp: LLMs no seu notebook" }, cards: ["hit", "total"] },
   { login: "tannerlinsley", group: "web", name: "Tanner Linsley", bio: { en: "Made TanStack", pt: "Criou o TanStack" }, cards: ["growth", "total"] },
-  { login: "Rich-Harris", group: "web", name: "Rich Harris", bio: { en: "Created Svelte", pt: "Criou o Svelte" }, cards: ["repos-1", "total"] },
+  { login: "Rich-Harris", group: "web", name: "Rich Harris", bio: { en: "Created Svelte", pt: "Criou o Svelte" }, cards: ["streak", "language", "total"] },
   { login: "geohot", group: "ai", name: "George Hotz", bio: { en: "First iPhone jailbreak, now tinygrad", pt: "Primeiro jailbreak do iPhone, hoje tinygrad" }, cards: ["language", "total"] },
   { login: "mrdoob", group: "web", name: "Mr.doob", bio: { en: "Created three.js", pt: "Criou o three.js" }, cards: ["streak", "total"] },
   { login: "wesbos", group: "creators", name: "Wes Bos", bio: { en: "Teaches JavaScript, co-hosts Syntax", pt: "Ensina JavaScript, apresenta o Syntax" }, cards: ["total"] },
@@ -41,6 +44,9 @@ export const FAMOUS: Famous[] = [
   { login: "karpathy", group: "ai", name: "Andrej Karpathy", bio: { en: "Co-founded OpenAI, led AI at Tesla", pt: "Cofundou a OpenAI, liderou a IA da Tesla" }, cards: ["hit", "total"] },
   { login: "bcherny", group: "ai", name: "Boris Cherny", bio: { en: "Created Claude Code", pt: "Criou o Claude Code" }, cards: ["vibe", "total"] },
 ];
+
+/** The "All" tab's order: the best-known devs with the best-looking cards first; the rest follow in list order. */
+export const FEATURED = ["ThePrimeagen", "t3dotgg", "dhh", "matz", "taylorotwell", "antfu", "karpathy", "geohot", "kentcdodds", "shadcn", "mitchellh", "simonw", "Rich-Harris", "ggerganov"];
 
 export interface FamousEntry {
   famous: Famous;

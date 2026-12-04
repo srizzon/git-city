@@ -30,14 +30,17 @@ async function inBatches<T, R>(items: T[], size: number, fn: (x: T) => Promise<R
  * landing never waits on GitHub; a fill where most of them failed throws, so it isn't kept. */
 export const getFamous = unstable_cache(
   async (): Promise<FamousEntry[]> => {
-    const base = (await Promise.all(FAMOUS.map(loadOne))).filter((e): e is Omit<FamousEntry, "story" | "game"> => !!e);
+    const got = await Promise.all(FAMOUS.map(loadOne));
+    // GitHub drops some of a burst: ask again for the missing ones, one at a time.
+    for (const [i, e] of got.entries()) if (!e) got[i] = await loadOne(FAMOUS[i]);
+    const base = got.filter((e): e is Omit<FamousEntry, "story" | "game"> => !!e);
     if (base.length < FAMOUS.length / 2) throw new Error("famous devs: GitHub answered for too few");
     return inBatches(base, 4, async (e) => {
       const [story, game] = await Promise.all([getWrappedStory(e.data.login).catch(() => null), getWrappedGame(e.data.login).catch(() => null)]);
       return { ...e, story, game };
     });
   },
-  ["wrapped-famous-v3"],
+  ["wrapped-famous-v4"],
   { revalidate: 60 * 60 * 6 },
 );
 
