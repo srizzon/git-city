@@ -1,7 +1,7 @@
 import type { G } from "./core";
 import type { View } from "./view";
 import type { Card } from "./cards";
-import type { Sfx } from "../music";
+import type { Cue } from "../music";
 
 // The contract every story follows. A story draws on the 360x640 canvas from its own
 // clock `t` (seconds since it started, paused while the viewer holds the screen), and may put
@@ -21,17 +21,13 @@ export interface StoryCtx {
   openShare: () => void;
   /** Saves the summary card image (the summary story's Save button). */
   saveSummary: () => void;
+  /** Plays a sound now, for what the viewer does (a quiz answer, a drag); timed sounds go in Motion.cues. */
+  sound: (c: Cue) => void;
 }
 
-/** A sound effect timed to the animation: plays when the story's clock passes `at` (seconds).
- * A tap that finishes the animation skips the cues it jumps over. */
-export interface Cue {
-  at: number;
-  sfx: Sfx;
-  gain?: number;
-  /** Lower the music under it (the big moments). */
-  duck?: boolean;
-}
+/** A sound timed to the animation (see Cue in music.ts and SOUND.md): plays when the story's clock
+ * passes `at`. A tap that finishes the animation skips the cues it jumps over. */
+export type { Cue };
 
 export interface Motion {
   draw: (g: G, t: number) => void;

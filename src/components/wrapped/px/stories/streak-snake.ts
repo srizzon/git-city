@@ -1,4 +1,6 @@
 import { BG, BORDER, CREAM, LIME, LV, MUTED, PX, TEXT_EDGE, W, clamp, fitSize, fmt, label, outBack, outCubic, place, textEl, tr, wpx, type El, type G } from "../core";
+import { text } from "../sound";
+import type { Cue } from "../../music";
 import type { StoryDef } from "../story";
 import { dayLabel, type View } from "../view";
 
@@ -110,12 +112,12 @@ export const streakSnake: StoryDef = {
     };
     const over = place(textEl("GAME OVER", 16, 0, CREAM, { font: "bold" }), { cx: W / 2, cy: by + (ROWS * C) / 2 });
     // A blip per cell the snake eats, at most ~20 a second so a long run buzzes instead of clipping.
-    const eats: { at: number; sfx: "eat"; gain: number }[] = [];
+    const eats: Cue[] = [];
     let lastK = 0, lastAt = -1;
     for (let t = T0; t <= END; t += 1 / 120) {
       const k = Math.max(0, Math.round((countAt(R.N, t) / R.N) * L) - 1);
       if (k !== lastK && t - lastAt >= 0.05) {
-        eats.push({ at: t, sfx: "eat", gain: 0.35 });
+        eats.push({ at: t, sfx: "blip", note: eats.length % 8, gain: 0.5 });
         lastAt = t;
       }
       lastK = k;
@@ -123,7 +125,7 @@ export const streakSnake: StoryDef = {
     return {
       end: END + 1,
       // It eats day by day; a broken streak ends in GAME OVER, a running one in the level-clear jingle.
-      cues: [...eats, R.running ? { at: END, sfx: "win", duck: true } : { at: END, sfx: "gameover", duck: true }],
+      cues: [text(0.05, 2, 0.8), ...eats, R.running ? { at: END, sfx: "win", duck: true } : { at: END, sfx: "gameover", duck: true }, ...(R.running ? [] : [{ at: END + 0.9, sfx: "down" as const, note: 2, gain: 0.6 }])],
       draw(g, t) {
         tx.draw(g, t);
         rect(g, bx - 4, by - 4, COLS * C + 8, ROWS * C + 8, BORDER);

@@ -4,6 +4,7 @@ import type { View } from "../view";
 import { faceSrc } from "./helpers-a";
 import { fitLines, remoteFace } from "./helpers-c";
 import { drawTower, makeTower, skyline, stars } from "../scene";
+import { chime, clear, hit, pops, riser, tease, text } from "../sound";
 
 // #27 + #28 People: code that lives in other people's repos. #27 is one scene: hook words ("Not
 // all your code stays home." / "Some of it moved out."), then they swap to the reveal (the count
@@ -55,6 +56,12 @@ const own = (img: HTMLImageElement) => {
 
 // ─── #27 words ────────────────────────────────────────────────
 
+// The hook's lines from HOOK0 (one every HOOK_STEP), its sub at HOOK_SUB; after the swap the count
+// pops in at NUM_IN over NUM_D, the noun NOUN_D after it, the plain line UNIT_D after it.
+const HOOK0 = 0.1, HOOK_STEP = 0.15, HOOK_SUB = 0.8, NUM_IN = 0.3, NUM_D = 0.35, NOUN_D = 0.2, UNIT_D = 0.45;
+// outBack (core.ts) first reaches its end value 5/12 of the way in.
+const OVER = 5 / 12;
+
 function words(n: number) {
   const f = fitLines(tr("Not all your code stays home.", "Nem todo código seu fica em casa."), MAXW, [[24, 2], [20, 3]], "bold");
   const hook = f.lines.map((l, i) => label(l, f.size, LIME, { top: 96 + i * (f.size + 8), font: "bold" }));
@@ -72,12 +79,12 @@ function words(n: number) {
   const unit = label(n === 1 ? tr("that isn't yours", "que não é seu") : tr("that aren't yours", "que não são seus"), 12, CREAM, { top: numBottom + 20 });
   return (g: G, t: number, swap: number) => {
     const o = 1 - clamp((t - swap) / 0.3);
-    hook.forEach((e, i) => fade(g, e, Math.min(o, clamp((t - 0.1 - i * 0.15) / 0.3))));
-    fade(g, sub, Math.min(o, clamp((t - 0.8) / 0.3)));
-    const at = swap + 0.3;
-    popEl(g, num, clamp((t - at) / 0.35));
-    fade(g, nounP, clamp((t - at - 0.2) / 0.25));
-    fade(g, unit, clamp((t - at - 0.45) / 0.3));
+    hook.forEach((e, i) => fade(g, e, Math.min(o, clamp((t - HOOK0 - i * HOOK_STEP) / 0.3))));
+    fade(g, sub, Math.min(o, clamp((t - HOOK_SUB) / 0.3)));
+    const at = swap + NUM_IN;
+    popEl(g, num, clamp((t - at) / NUM_D));
+    fade(g, nounP, clamp((t - at - NOUN_D) / 0.25));
+    fade(g, unit, clamp((t - at - UNIT_D) / 0.3));
   };
 }
 /** The repos drawn: at most `max`, the last cell "+N" when there are more. */
@@ -119,6 +126,16 @@ export const outsideStreet: StoryDef = {
     const arrive = (i: number) => SEND + i * EACH + FLY;
     return {
       end: arrive(cells - 1) + 1.6,
+      // A tease under the hook, the count lands with a punch, then a pop as each packet reaches its
+      // building, walking up the scale.
+      cues: clear([
+        tease(),
+        text(HOOK0),
+        text(HOOK_SUB, 4, 0.6),
+        hit(SWAP + NUM_IN + NUM_D * OVER, "punch"),
+        text(SWAP + NUM_IN + UNIT_D, 4, 0.6),
+        ...pops(xs.map((_, i) => arrive(i)), 0.55, 2),
+      ]),
       draw(g, t) {
         sky(g, t);
         for (const f of far) drawTower(g, f, GR, t, { lit: 0.4, on: "#2a2a22", body: "#111115" });
@@ -168,26 +185,34 @@ export const outsideTop: StoryDef = {
     const owner = remoteFace(r.ownerAvatar);
     const meFace = own(img);
     const DOOR = { x: W / 2 - 12, w: 24, h: 34 };
+    // The tower rises from RISE over RISE_D; the words at TITLE_AT, the name pops at NAME_AT over
+    // NAME_D, the stars at UNIT_AT; the owner at OWNER_AT, the door at DOOR_AT; you walk from WALK for WALK_D.
+    const RISE = 0.1, RISE_D = 0.8, TITLE_AT = 0.3, NAME_AT = 0.6, NAME_D = 0.35, UNIT_AT = 1.0;
+    const OWNER_AT = 0.8, DOOR_AT = 0.9, WALK = 1.2, WALK_D = 0.9;
+    const LAND = NAME_AT + NAME_D * OVER;
     return {
       end: 3.4,
+      // The tower rising builds into the repo's name landing, the stars under it, and a chime when you
+      // reach its door.
+      cues: [text(TITLE_AT, 2, 0.8), riser(LAND, LAND - RISE, 0.6), hit(LAND, "slam"), text(UNIT_AT, 4, 0.6), chime(WALK + WALK_D, 4, 0.6)],
       draw(g, t) {
         sky(g, t);
         for (const o of far) drawTower(g, o, GR, t, { lit: 0.4, on: "#2a2a22", body: "#111115" });
         rect(g, 0, GR, W, H + BLEED - GR, "#121216");
         rect(g, 0, GR, W, 2, BORDER);
-        const rise = outCubic(clamp((t - 0.1) / 0.8));
+        const rise = outCubic(clamp((t - RISE) / RISE_D));
         drawTower(g, tw, GR + tw.h * (1 - rise), t, { lit: 1, blink: false, on: "#4a463a" });
         rect(g, 0, GR, W, H + BLEED - GR, "#121216");
         rect(g, 0, GR, W, 2, BORDER);
-        framed(g, owner, W / 2 - 22, GR - TH * rise - 52, 44, CREAM, clamp((t - 0.8) / 0.3));
+        framed(g, owner, W / 2 - 22, GR - TH * rise - 52, 44, CREAM, clamp((t - OWNER_AT) / 0.3));
         // Door, lit; the dev walks in from the left and stops at it.
-        rect(g, DOOR.x, GR - DOOR.h, DOOR.w, DOOR.h, "#f2e2a8", clamp((t - 0.9) / 0.3));
-        const k = outCubic(clamp((t - 1.2) / 0.9));
+        rect(g, DOOR.x, GR - DOOR.h, DOOR.w, DOOR.h, "#f2e2a8", clamp((t - DOOR_AT) / 0.3));
+        const k = outCubic(clamp((t - WALK) / WALK_D));
         const fx = -30 + (DOOR.x + DOOR.w / 2 - 10 + 30) * k;
-        framed(g, meFace, fx, GR - 24, 20, LIME, clamp((t - 1.2) / 0.2));
-        fade(g, w, clamp((t - 0.3) / 0.3));
-        name.forEach((e) => popEl(g, e, clamp((t - 0.6) / 0.35)));
-        fade(g, unit, clamp((t - 1.0) / 0.3));
+        framed(g, meFace, fx, GR - 24, 20, LIME, clamp((t - WALK) / 0.2));
+        fade(g, w, clamp((t - TITLE_AT) / 0.3));
+        name.forEach((e) => popEl(g, e, clamp((t - NAME_AT) / NAME_D)));
+        fade(g, unit, clamp((t - UNIT_AT) / 0.3));
       },
     };
   },

@@ -1,5 +1,6 @@
 import { TOP, CREAM, LIME, PX, TEXT_EDGE, W, clamp, cutTo, fitSize, fmt, label, outBack, place, textEl, tr, wpx, type El, type G } from "../core";
 import { ambient } from "../scene";
+import { hit as hitCue, pops, riser, text, ticks } from "../sound";
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { remoteFace } from "./helpers-c";
@@ -134,7 +135,7 @@ export const hit: StoryDef = {
     return {
       end: LAND + 0.6,
       // Each badge pops, the stars twinkle up while they count, the total lands with a punch.
-      cues: [...bs.map((_, i) => ({ at: B0 + i * BSTEP, sfx: "badge" as const, gain: 0.7 })), { at: T, sfx: "stars", gain: 0.7 }, { at: LAND, sfx: "punch", duck: true }],
+      cues: [text(0.1, 2), ...pops(bs.map((_, i) => B0 + i * BSTEP), 0.7, 1), { at: T, sfx: "stars", gain: 0.6 }, ...ticks(T, LAND, (t) => countAt(h.stars, t, T, DUR), 0.35), riser(LAND, DUR, 0.6), hitCue(LAND, "punch"), text(LAND + 0.1, 4, 0.6)],
       draw(g, t) {
         amb(g, t, -8);
         fade(g, head, (t - 0.1) / 0.3);

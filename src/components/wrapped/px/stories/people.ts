@@ -2,6 +2,10 @@ import { TOP, CREAM, LIME, MARGIN, MUTED, W, clamp, cutTo, fadeText, fmt, place,
 import type { StoryDef } from "../story";
 import { fitLabel } from "./helpers-a";
 import { remoteFace } from "./helpers-c";
+import { hit, pops, text } from "../sound";
+
+// The resident line at RES_AT, the number rows from ROW0, one every ROW_STEP.
+const RES_AT = 0.3, ROW0 = 0.6, ROW_STEP = 0.4;
 
 // Your year inside Git City: the numbers you have, then whoever took your building down.
 export const cityLife: StoryDef = {
@@ -37,12 +41,22 @@ export const cityLife: StoryDef = {
     const who = f ? place(textEl(cutTo(`@${f.login}`, 16, W - 2 * MARGIN - FACE - 14), 16, 0, LIME), { left: MARGIN + FACE + 14, top: fy + 6 }) : null;
     const did = f ? place(textEl(tr("took your building down.", "derrubou seu prédio."), 12, 0, CREAM), { left: MARGIN + FACE + 14, top: fy + 32 }) : null;
     const dare = f ? fitLabel(tr("Payback?", "Vai deixar barato?"), [16, 12], CREAM, { bottom: 527 }) : null;
-    const FAT = 0.6 + rows.length * 0.4 + 0.4;
+    const FAT = ROW0 + rows.length * ROW_STEP + 0.4;
+    const DARE = FAT + 1.0;
+    const fell = !!(f && face && who && did && dare);
     return {
+      // The headline, a pop per number row, then whoever took your building down lands with a punch
+      // and the dare after it.
+      cues: [
+        text(0.05, 2, 0.8),
+        ...(res ? [text(RES_AT, 3, 0.5)] : []),
+        ...pops(rows.map((_, i) => ROW0 + i * ROW_STEP), 0.6),
+        ...(fell ? [hit(FAT, "punch"), text(DARE, 4, 0.6)] : []),
+      ],
       draw(g, t) {
         fadeText(g, head, t, 0);
-        if (res) fadeText(g, res, t, 0.3);
-        rows.forEach((r, i) => r.forEach((e) => fadeText(g, e, t, 0.6 + i * 0.4)));
+        if (res) fadeText(g, res, t, RES_AT);
+        rows.forEach((r, i) => r.forEach((e) => fadeText(g, e, t, ROW0 + i * ROW_STEP)));
         if (f && face && who && did && dare) {
           if (t > FAT) {
             g.globalAlpha = clamp((t - FAT) / 0.3);
@@ -51,7 +65,7 @@ export const cityLife: StoryDef = {
           }
           fadeText(g, who, t, FAT + 0.2);
           fadeText(g, did, t, FAT + 0.4);
-          fadeText(g, dare, t, FAT + 1.0, 0.4);
+          fadeText(g, dare, t, DARE, 0.4);
         }
       },
     };

@@ -3,6 +3,7 @@ import type { StoryDef } from "../story";
 import { faceSrc, fitLabel } from "./helpers-a";
 import { wrapLines } from "./helpers-c";
 import { ambient } from "../scene";
+import { hit, pops, riser, text } from "../sound";
 
 const fade = (g: G, el: El, a: number) => {
   if (a <= 0) return;
@@ -70,7 +71,9 @@ export const growth: StoryDef = {
     const lines = wrapLines(growthLine(ratio), 16, W - 2 * MARGIN - 24, 2);
     const joke = lines.map((l, i) => label(l, 16, CREAM, { top: big.bottom + 24 + i * 26 }));
     const amb = ambient(9);
-    const G0 = 0.8, G1 = 2.1, POP = 2.3;
+    const GHOST = 0.3, G0 = 0.8, G1 = 2.1, POP = 2.3, POP_DUR = 0.35, JOKE = 0.4;
+    // The multiple's outBack first reaches full size 5/12 of the way in, then overshoots.
+    const LAND = POP + POP_DUR * (5 / 12);
     // A burst of commit squares falls while the face grows and leaves through the bottom;
     // then a light drizzle keeps going. Nothing piles up.
     setSeed(42);
@@ -88,6 +91,16 @@ export const growth: StoryDef = {
     };
     return {
       end: POP + 0.9,
+      // The headline, last year's face, the commits pouring while this year's face grows into the
+      // multiple landing, then the line under it.
+      cues: [
+        text(0.05, 2),
+        ...pops([GHOST], 0.5),
+        { at: G0, sfx: "scatter", gain: 0.5 },
+        riser(LAND, LAND - G0, 0.7),
+        hit(LAND, "punch"),
+        text(POP + JOKE, 4, 0.6),
+      ],
       draw(g, t) {
         const S = PX.S;
         for (const d of burst) {
@@ -106,14 +119,14 @@ export const growth: StoryDef = {
         }
         amb(g, t, -8);
         fade(g, head, t / 0.3);
-        face(g, ghost, x0, small, (t - 0.3) / 0.3);
-        fade(g, yr1, (t - 0.3) / 0.3);
+        face(g, ghost, x0, small, (t - GHOST) / 0.3);
+        fade(g, yr1, (t - GHOST) / 0.3);
         // This year's face grows from last year's size and gets sharper as it goes.
         const gk = easeIO(clamp((t - G0) / (G1 - G0)));
         const size = small + (BIG - small) * gk;
         face(g, sharp[Math.min(sharp.length - 1, Math.floor(gk * sharp.length))], xBig + (BIG - size) / 2, size, (t - G0 + 0.1) / 0.2);
         fade(g, yr2, (t - G0) / 0.3);
-        const pk = outBack(clamp((t - POP) / 0.35));
+        const pk = outBack(clamp((t - POP) / POP_DUR));
         if (t > POP) {
           g.save();
           const cx = (W / 2) * S, cy = big.box.y + big.box.h / 2;
@@ -123,7 +136,7 @@ export const growth: StoryDef = {
           fade(g, big, (t - POP) / 0.15);
           g.restore();
         }
-        joke.forEach((e, i) => fade(g, e, (t - POP - 0.4 - i * 0.1) / 0.3));
+        joke.forEach((e, i) => fade(g, e, (t - POP - JOKE - i * 0.1) / 0.3));
       },
     };
   },

@@ -4,6 +4,7 @@ import type { View } from "../view";
 import { faceSrc } from "./helpers-a";
 import { fitLines, remoteFace } from "./helpers-c";
 import { drawTower, makeTower, skyline, stars } from "../scene";
+import { chime, clear, hit, pops, tease, text } from "../sound";
 
 // #29 People: the crew, the devs who reviewed or merged the dev's PRs this year. One scene on the
 // #27 street: hook words ("Your PRs didn't merge themselves." / "We took names.") swap to the
@@ -45,6 +46,12 @@ const own = (img: HTMLImageElement): Draw => {
 
 // ─── Words ────────────────────────────────────────────────────
 
+// The hook's lines from HOOK0 (one every HOOK_STEP), its sub at HOOK_SUB; after the swap the count
+// pops in at NUM_IN over NUM_D, the noun NOUN_D after it, the plain line UNIT_D after it.
+const HOOK0 = 0.1, HOOK_STEP = 0.15, HOOK_SUB = 0.8, NUM_IN = 0.3, NUM_D = 0.35, NOUN_D = 0.2, UNIT_D = 0.45;
+// outBack (core.ts) first reaches its end value 5/12 of the way in.
+const OVER = 5 / 12;
+
 function words(n: number) {
   const f = fitLines(tr("Your PRs didn't merge themselves.", "Seus PRs não se aprovaram sozinhos."), MAXW, [[24, 2], [20, 3]], "bold");
   const hook = f.lines.map((l, i) => label(l, f.size, LIME, { top: 96 + i * (f.size + 8), font: "bold" }));
@@ -62,10 +69,10 @@ function words(n: number) {
   const unit = label(n === 1 ? tr("reviewed your code", "revisou seu código") : tr("reviewed your code", "revisaram seu código"), 12, CREAM, { top: numBottom + 20 });
   return (g: G, t: number, swap: number) => {
     const o = 1 - clamp((t - swap) / 0.3);
-    hook.forEach((e, i) => fade(g, e, Math.min(o, clamp((t - 0.1 - i * 0.15) / 0.3))));
-    fade(g, sub, Math.min(o, clamp((t - 0.8) / 0.3)));
-    const at = swap + 0.3;
-    const k = clamp((t - at) / 0.35);
+    hook.forEach((e, i) => fade(g, e, Math.min(o, clamp((t - HOOK0 - i * HOOK_STEP) / 0.3))));
+    fade(g, sub, Math.min(o, clamp((t - HOOK_SUB) / 0.3)));
+    const at = swap + NUM_IN;
+    const k = clamp((t - at) / NUM_D);
     if (k > 0) {
       const S = PX.S, s = 0.6 + 0.4 * outBack(k), cy = num.box.y + num.box.h / 2;
       g.save();
@@ -75,8 +82,8 @@ function words(n: number) {
       fade(g, num, k * 2);
       g.restore();
     }
-    fade(g, nounP, clamp((t - at - 0.2) / 0.25));
-    fade(g, unit, clamp((t - at - 0.45) / 0.3));
+    fade(g, nounP, clamp((t - at - NOUN_D) / 0.25));
+    fade(g, unit, clamp((t - at - UNIT_D) / 0.3));
   };
 }
 
@@ -122,9 +129,22 @@ export const crew: StoryDef = {
     const at = (i: number) => SWAP + 0.5 + i * Math.min(0.28, 1.8 / Math.max(1, M.cells));
     const mvp = mvpOf(c) ? chip(towers[0].x + TW / 2, GR - towers[0].h - FS - 30) : null;
     const meFace = own(img);
+    // The MVP chip shows MVP_D after #1's building lights.
+    const MVP_D = 0.3;
     const more = M.more > 0 ? place(textEl(`+${fmt(M.more)}`, 8, 0, CREAM, { font: "bold" }), { cx: lots[M.cells - 1] + TW / 2, cy: GR - towers[M.cells - 1].h - 14 }) : null;
     return {
       end: at(Math.max(0, M.cells - 1)) + 1.6,
+      // A tease under the hook, the count lands with a punch, a pop as each building lights up, a
+      // chime when the MVP chip lands.
+      cues: clear([
+        tease(),
+        text(HOOK0),
+        text(HOOK_SUB, 4, 0.6),
+        hit(SWAP + NUM_IN + NUM_D * OVER, "punch"),
+        text(SWAP + NUM_IN + UNIT_D, 4, 0.6),
+        ...pops(Array.from({ length: M.cells }, (_, i) => at(i)), 0.55, 2),
+        ...(mvp ? [chime(at(0) + MVP_D, 4, 0.6)] : []),
+      ]),
       draw(g, t) {
         sky(g, t);
         for (const f of far) drawTower(g, f, GR, t, { lit: 0.4, on: "#2a2a22", body: "#111115" });
@@ -139,7 +159,7 @@ export const crew: StoryDef = {
           if (i < M.shown.length) framed(g, M.shown[i].face, tw.x + tw.w / 2 - FS / 2, GR - tw.h - FS - 6, FS, i === 0 && mvp ? LIME : INK, a, i === 0 && mvp ? 2 : 1);
           else if (i < M.cells && more) fade(g, more, a);
         });
-        if (mvp) mvp(g, clamp((t - at(0) - 0.3) / 0.25));
+        if (mvp) mvp(g, clamp((t - at(0) - MVP_D) / 0.25));
         Wd(g, t, SWAP);
       },
     };

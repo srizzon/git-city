@@ -3,6 +3,7 @@ import { ambient } from "../scene";
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { fitLines } from "./helpers-c";
+import { hit, pops, riser, tease, text } from "../sound";
 
 // #13 + #14, the top language as one scene (approved 2026-12-03 as Card). #13 asks (no number):
 // "What did you write the most?" with three answers, the dev's own and two popular decoys. #14
@@ -72,7 +73,7 @@ const hash = (s: string) => {
 export const languageGuess: StoryDef = {
   id: "language-guess",
   when: (v) => v.langs.length > 0,
-  make({ v, host, now }) {
+  make({ v, host, now, sound }) {
     const answer = v.langs[0].name;
     const hl = fitLines(tr("What did you write the most?", "O que você mais escreveu?"), MAXW, [[24, 2], [20, 3]], "bold");
     const sl = fitLines(tr("Prompts don't count.", "Prompt não conta."), MAXW, [[16, 1], [12, 2]]);
@@ -83,6 +84,7 @@ export const languageGuess: StoryDef = {
     const subTop = top + headH + 16;
     const subs = sl.lines.map((l, i) => label(l, sl.size, CREAM, { top: subTop + i * (sl.size + 10) }));
     const optsTop = subTop + 16 + 36;
+    const H0 = 0.15, S0 = 0.9, OPTS0 = 0.5;
     // After the pick: a dry line where the sub was.
     const rightL = label(tr("Called it.", "Acertou."), 16, LIME, { top: optsTop + OPTS_H + 36 });
     const wrongL = label(tr("Nope. Your commits disagree.", "Errou. Seus commits discordam."), 12, CREAM, { top: optsTop + OPTS_H + 38 });
@@ -119,6 +121,11 @@ export const languageGuess: StoryDef = {
         picked = i;
         at = now();
         const right = opts[i] === answer;
+        // Right: a chime and a lift as "Called it." pops; wrong: a drop.
+        if (right) {
+          sound({ at: 0, sfx: "chime", note: 2, gain: 0.8 });
+          sound({ at: 0, sfx: "up", note: 4, gain: 0.55 });
+        } else sound({ at: 0, sfx: "down", note: 2, gain: 0.6 });
         b.classList.add(right ? "right" : "wrong");
         setTimeout(() => buttons.forEach((x, j) => (opts[j] === answer ? x.classList.add("right") : j !== i && x.classList.add("fade"))), right ? 0 : 500);
       };
@@ -137,11 +144,13 @@ export const languageGuess: StoryDef = {
       get end() {
         return at === null ? 60 : at + 1.6;
       },
+      // A swell left hanging, the question, the three answers showing up, then the dry line.
+      cues: [tease(0.05), text(H0, 2), ...pops([OPTS0], 0.5), text(S0, 4, 0.7)],
       draw(g, t) {
         amb(g, t, -8);
-        heads.forEach((e) => fade(g, e, (t - 0.15) / 0.3));
-        subs.forEach((e) => fade(g, e, (t - 0.9) / 0.3));
-        if (t > 0.5 && box.style.opacity === "0") box.style.opacity = "1";
+        heads.forEach((e) => fade(g, e, (t - H0) / 0.3));
+        subs.forEach((e) => fade(g, e, (t - S0) / 0.3));
+        if (t > OPTS0 && box.style.opacity === "0") box.style.opacity = "1";
         if (at !== null && picked !== null) {
           const a = t - at;
           if (opts[picked] === answer) scaled(g, W / 2, rightL.box.y / PX.S + 8, 1 + 0.3 * (1 - outBack(clamp(a / 0.35))), () => fade(g, rightL, a * 6));
@@ -187,7 +196,9 @@ export const languageCard: StoryDef = {
     const back = place(textEl("git city", 16, 0, LIME, { font: "bold" }), { cx: W / 2, cy: CY + CH / 2 - 8 });
     const back2 = place(textEl("wrapped " + v.year, 12, 0, MUTED), { cx: W / 2, cy: CY + CH / 2 + 16 });
     const amb = ambient(132);
-    const IN = 0.2, FLIP = 1.1, FD = 0.5;
+    const IN = 0.2, FLIP = 1.1, FD = 0.5, SHARE_IN = 0.5;
+    // The flip is done (the front square to the screen) at FLIP + FD: that's the landing.
+    const FACE_UP = FLIP + FD;
     const drawFace = (g: G, front: boolean) => {
       rect(g, CX, CY, CW, CH, RAISED);
       rect(g, CX, CY, CW, 2, front ? col : BORDER);
@@ -215,6 +226,8 @@ export const languageCard: StoryDef = {
     };
     return {
       end: FLIP + FD + 1.4,
+      // The card drops in face down, builds through the flip, locks face up, then the share line.
+      cues: [...pops([IN], 0.6), riser(FACE_UP, FACE_UP - IN, 0.7), hit(FACE_UP, "lock"), text(FACE_UP + SHARE_IN, 4, 0.6)],
       draw(g, t) {
         amb(g, t, -8);
         fade(g, headL, (t - FLIP - FD) / 0.3);
@@ -245,7 +258,7 @@ export const languageCard: StoryDef = {
           for (let i = 0; i < 6; i++) rect(g, x + i * 4, CY + i * (CH / 6), 24, CH / 6, "#ffffff");
           g.restore();
         }
-        shares.forEach((e) => fade(g, e, (t - FLIP - FD - 0.5) / 0.3));
+        shares.forEach((e) => fade(g, e, (t - FLIP - FD - SHARE_IN) / 0.3));
       },
     };
   },

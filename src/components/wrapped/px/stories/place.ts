@@ -2,6 +2,7 @@ import { TOP, BG, BORDER, CREAM, LIME, LV, MUTED, PX, TEXT_EDGE, W, WD_SHORT, cl
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { fitLines } from "./helpers-c";
+import { chime, hit, riser, tease, text, ticks } from "../sound";
 
 // #15 hook ("We booked you a desk at your coding place.") and #16 the place itself, built from the peak
 // commit hour and the busiest weekday (replaces the old hours story). Approved 2026-12-03 as Clock: a big
@@ -295,26 +296,33 @@ function placeText(p: Place) {
   const verdict = label(p.verdict, 12, LIME, { top: RY + RH + 22 + fa.lines.length * (fa.size + 8) + 6 });
   return { head, titles, facts, verdict };
 }
+// When each line of the place's text fades in, after `at`.
+const TITLE_D = 0.1, FACT_D = 0.5, VERDICT_D = 0.9;
 const textIn = (g: G, t: number, x: ReturnType<typeof placeText>, at: number) => {
   fadeText(g, x.head, t, at);
-  x.titles.forEach((e, i) => fadeText(g, e, t, at + 0.1 + i * 0.12));
-  x.facts.forEach((e, i) => fadeText(g, e, t, at + 0.5 + i * 0.1));
-  fadeText(g, x.verdict, t, at + 0.9);
+  x.titles.forEach((e, i) => fadeText(g, e, t, at + TITLE_D + i * 0.12));
+  x.facts.forEach((e, i) => fadeText(g, e, t, at + FACT_D + i * 0.1));
+  fadeText(g, x.verdict, t, at + VERDICT_D);
 };
 const hookOut = (g: G, t: number, h: ReturnType<typeof hookText>, at: number) => {
   const a = 1 - clamp((t - at) / 0.25);
   h.lines.forEach((e) => fade(g, e, a));
   fade(g, h.sub, a);
 };
+const HOOK0 = 0.15, HOOK_SUB = 0.9;
 const hookIn = (g: G, t: number, h: ReturnType<typeof hookText>) => {
-  h.lines.forEach((e, i) => fadeText(g, e, t, 0.15 + i * 0.15));
-  fadeText(g, h.sub, t, 0.9);
+  h.lines.forEach((e, i) => fadeText(g, e, t, HOOK0 + i * 0.15));
+  fadeText(g, h.sub, t, HOOK_SUB);
 };
 const has = (v: View) => v.week.some((n) => n > 0);
 
 // ─── A big wall clock spins through the day; it stops on your hour and the room opens around it. ──
 
 const BIG = { x: W / 2, y: RY + 100, r: 60 };
+// The hook's clock grows in at CLOCK_IN, its hands turning SPIN radians a second.
+const CLOCK_IN = 0.5, CLOCK_D = 0.5, SPIN = 7, HOOK_END = 2.2;
+/** Which hour mark the hand has passed at angle `ang`: a clock tick each time it changes. */
+const hourMark = (ang: number) => Math.floor(ang / (Math.PI / 6));
 export const placeHook: StoryDef = {
   id: "place-hook",
   when: has,
@@ -323,12 +331,14 @@ export const placeHook: StoryDef = {
     const h = hookText();
     const room = makeRoom(p, RY);
     return {
-      end: 2.2,
+      end: HOOK_END,
+      // A tease under the question, its two lines, then the clock ticking past each hour as it spins.
+      cues: [tease(), text(HOOK0), text(HOOK_SUB, 4, 0.6), ...ticks(CLOCK_IN, HOOK_END, (t) => hourMark(t * SPIN), 0.35, { climb: false })],
       draw(g, t) {
         hookIn(g, t, h);
-        const a = outBack(clamp((t - 0.5) / 0.5));
+        const a = outBack(clamp((t - CLOCK_IN) / CLOCK_D));
         const r = BIG.r * a;
-        if (r > 2) room.draw(g, t, { on: [0, 0, 0, 0, 0], clock: { x: BIG.x, y: BIG.y, r, ang: t * 7 } });
+        if (r > 2) room.draw(g, t, { on: [0, 0, 0, 0, 0], clock: { x: BIG.x, y: BIG.y, r, ang: t * SPIN } });
       },
     };
   },
@@ -344,27 +354,39 @@ export const codingPlace: StoryDef = {
     const x = placeText(p);
     // Hands keep spinning from the hook (ang = t * 7 at the hook's end + 1.4s), then ease onto the hour.
     const target = (((p.hour ?? 9) % 12) / 12) * Math.PI * 2;
-    const a0 = 3.6 * 7;
-    const turns = Math.ceil((a0 + 7 * 0.6 - target) / (Math.PI * 2)) + 1;
+    const a0 = 3.6 * SPIN;
+    const turns = Math.ceil((a0 + SPIN * 0.6 - target) / (Math.PI * 2)) + 1;
     const goal = target + turns * Math.PI * 2;
+    // The hands stop on the hour at STOP; the clock shrinks onto the wall from ZOOM0; the words at TEXT_AT.
+    const STOP = 1.1, ZOOM0 = 1.2, ZOOM_D = 0.7, TEXT_AT = 1.6;
+    const angAt = (t: number) => (p.hour == null ? a0 + t * SPIN : a0 + (goal - a0) * outCubic(clamp(t / STOP)));
+    const known = p.hour != null;
     return {
       end: 3.3,
+      // The clock ticks slower and slower until the hands lock on your hour, the camera pulls back into
+      // the room, then the place's name and the verdict. With no hour the clock never lands: the name does.
+      cues: [
+        ...ticks(0, known ? STOP : ZOOM0 + ZOOM_D, (t) => hourMark(angAt(t)), 0.35, { climb: false }),
+        ...(known ? [riser(STOP, STOP, 0.6), hit(STOP, "lock")] : []),
+        { at: ZOOM0, sfx: "dive", gain: 0.6 },
+        known ? text(TEXT_AT + TITLE_D, 4, 0.6) : chime(TEXT_AT + TITLE_D),
+        text(TEXT_AT + VERDICT_D, 5, 0.6),
+      ],
       draw(g, t) {
         hookOut(g, t, h, 0);
-        const k = outCubic(clamp(t / 1.1));
-        const ang = p.hour == null ? a0 + t * 7 : a0 + (goal - a0) * k;
-        const z = easeIO(clamp((t - 1.2) / 0.7));
+        const ang = angAt(t);
+        const z = easeIO(clamp((t - ZOOM0) / ZOOM_D));
         const c = room.clock;
         const cl = { x: BIG.x + (c.x - BIG.x) * z, y: BIG.y + (c.y - BIG.y) * z, r: BIG.r + (c.r - BIG.r) * z, ang };
         // A stop "tick": the clock jolts once when the hands land.
-        const jolt = t > 1.1 && t < 1.2 ? 2 : 0;
+        const jolt = t > STOP && t < 1.2 ? 2 : 0;
         // No hour known: the clock never lands, it fades while the room opens.
         room.draw(g, t, { on: [z, z, z, z, z], clock: { ...cl, r: cl.r + jolt, a: p.hour == null ? 1 - z : 1 } });
-        if (p.hour != null && t > 1.1 && t < 1.9) {
+        if (p.hour != null && t > STOP && t < 1.9) {
           const el = place(textEl(ticketHour(p.hour), 16, 0, CREAM, { font: "bold" }), { cx: W / 2, top: BIG.y + BIG.r + 18 });
           fade(g, el, 1 - clamp((t - 1.3) / 0.4));
         }
-        textIn(g, t, x, 1.6);
+        textIn(g, t, x, TEXT_AT);
       },
     };
   },

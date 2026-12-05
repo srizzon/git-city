@@ -2,6 +2,7 @@ import { TOP, CREAM, LIME, LV, MUTED, PX, TEXT_EDGE, W, clamp, fmt, label, outBa
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { fitLines } from "./helpers-c";
+import { hit, riser, text, ticks } from "../sound";
 
 // #18 hidden, the contributions to private repos (a count only, never names). Approved 2026-12-03 as
 // Iceberg "nobody": the private share is the hero, one sentence, the iceberg with the waterline at the
@@ -9,6 +10,8 @@ import { fitLines } from "./helpers-c";
 
 const MAXW = W - 2 * TEXT_EDGE;
 const RUN = 2.0, T0 = 0.3, END = T0 + RUN;
+// After the count lands: the sentence's lines from LINES_AT, the raw count small at COUNT_AT.
+const LINES_AT = END + 0.1, COUNT_AT = END + 0.5;
 
 export interface Hid {
   n: number;
@@ -86,8 +89,8 @@ function heroText(H: Hid, line: string) {
       fade(g, e.d, clamp(t / 0.2));
       pctSign(g, e.px, clamp(t / 0.2));
       g.restore();
-      lines.forEach((e, i) => fade(g, e, clamp((t - END - 0.1 - i * 0.1) / 0.3)));
-      fade(g, count, clamp((t - END - 0.5) / 0.3));
+      lines.forEach((e, i) => fade(g, e, clamp((t - LINES_AT - i * 0.1) / 0.3)));
+      fade(g, count, clamp((t - COUNT_AT) / 0.3));
     },
   };
 }
@@ -115,8 +118,12 @@ const icebergWith = (line: () => string): StoryDef => ({
       const f = (y - water) / Math.max(1, bottom - water);
       return (124 + 110 * Math.sin(Math.min(1, f * 1.4) * Math.PI * 0.5)) * (f > 0.7 ? 1 - (f - 0.7) / 0.3 * 0.7 : 1);
     };
+    const pct = Math.round(H.share * 100);
     return {
       end: END + 1,
+      // The number shows, ticks up as the berg fills under the water, slams big on the landing, then
+      // the sentence and the raw count.
+      cues: [text(0.05, 2, 0.8), ...ticks(T0, END, (t) => countAt(pct, t), 0.4), riser(END, RUN / 2, 0.7), hit(END, "slam"), text(LINES_AT, 4, 0.6), text(COUNT_AT, 3, 0.5)],
       draw(g, t) {
         tx.draw(g, t);
         // The part under water lights up from the waterline down as the count climbs.

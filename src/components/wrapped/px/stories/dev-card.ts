@@ -3,6 +3,7 @@ import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { fitLines, ownFace } from "./helpers-c";
 import { ambient } from "../scene";
+import { hit, riser, tease, text } from "../sound";
 
 // The dev's card, the climax before the summary. A tease over a deck of sealed cards
 // ("N devs coded in Git City this year. Only one card has your face."), then the card rises and
@@ -262,6 +263,9 @@ const small = (g: G, dy: number, f: () => void) => {
   g.restore();
 };
 
+// The hook's lines from HOOK0 (one every HOOK_STEP), its sub at HOOK_SUB; the deck slides up from DECK_IN.
+const HOOK0 = 0.1, HOOK_STEP = 0.15, HOOK_SUB = 0.9, DECK_IN = 0.3, DECK_D = 0.6;
+
 function hookFor(backOf: Back): StoryDef {
   return {
     id: "card-hook",
@@ -271,11 +275,13 @@ function hookFor(backOf: Back): StoryDef {
       const dk = deck(backOf(v));
       return {
         end: 2.6,
+        // A tease under the setup, nothing revealed yet: the line, then the sub.
+        cues: [tease(), text(HOOK0), text(HOOK_SUB, 4, 0.6)],
         draw(g, t) {
           amb(g, t, -6);
-          T.h.forEach((e, i) => fade(g, e, clamp((t - 0.1 - i * 0.15) / 0.3)));
-          fade(g, T.sub, clamp((t - 0.9) / 0.3));
-          const k = outCubic(clamp((t - 0.3) / 0.6));
+          T.h.forEach((e, i) => fade(g, e, clamp((t - HOOK0 - i * HOOK_STEP) / 0.3)));
+          fade(g, T.sub, clamp((t - HOOK_SUB) / 0.3));
+          const k = outCubic(clamp((t - DECK_IN) / DECK_D));
           small(g, (1 - k) * 200 + 70, () => dk(g, t, k));
         },
       };
@@ -299,8 +305,13 @@ function cardFor(backOf: Back): StoryDef {
       setSeed(11);
       const sparks = Array.from({ length: 10 }, () => ({ x: CX - 22 + rnd() * (CW + 44), y: CY - 16 + rnd() * (CH + 32) }));
       const RISE = 0.3, FLIP = 1.5, FD = 0.5, UP = FLIP + FD / 2;
+      // The card rises over RISE_D; after the flip the label at HEAD_AT, the joke from JOKE_AT.
+      const RISE_D = 0.7, HEAD_AT = FLIP + FD, JOKE_AT = FLIP + FD + 0.6;
       return {
         end: FLIP + FD + 1.8,
+        // Tension from the card rising until it turns face up with a slam, the days lighting up on
+        // it, then the label and the joke.
+        cues: [riser(UP, UP - RISE, 0.7), hit(UP, "slam"), { at: UP, sfx: "scatter", gain: 0.5 }, text(HEAD_AT, 2, 0.6), text(JOKE_AT, 4, 0.6)],
         draw(g, t) {
           const S = PX.S;
           amb(g, t, -6);
@@ -310,7 +321,7 @@ function cardFor(backOf: Back): StoryDef {
           fade(g, T.sub, out);
           if (out > 0) small(g, 70 + (1 - out) * 120, () => dk(g, t + 2.6, out));
           // The top card rises to full size face down, then flips.
-          const r = outBack(clamp((t - RISE) / 0.7));
+          const r = outBack(clamp((t - RISE) / RISE_D));
           if (r <= 0) return;
           const sc = 0.62 + 0.38 * r;
           const f = clamp((t - FLIP) / FD);
@@ -326,8 +337,8 @@ function cardFor(backOf: Back): StoryDef {
           // One burst of sparkles as it turns over, then still.
           const burst = clamp((t - FLIP - FD) / 0.7);
           if (burst > 0 && burst < 1) sparks.forEach((p, i) => twinkle(g, Math.round(p.x), Math.round(p.y), (1 - burst) * (i % 2 ? 1 : 0.6)));
-          fade(g, head, clamp((t - FLIP - FD) / 0.3));
-          joke.forEach((e, i) => fade(g, e, clamp((t - FLIP - FD - 0.6 - i * 0.15) / 0.3)));
+          fade(g, head, clamp((t - HEAD_AT) / 0.3));
+          joke.forEach((e, i) => fade(g, e, clamp((t - JOKE_AT - i * 0.15) / 0.3)));
         },
       };
     },

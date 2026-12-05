@@ -2,6 +2,7 @@ import { BORDER, CREAM, LIME, MUTED, PX, TEXT_EDGE, W, clamp, label, outBack, ou
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { fitLines } from "./helpers-c";
+import { hit, riser, text, ticks } from "../sound";
 import { rankFromLevel } from "@/lib/xp";
 
 // #26 Git City level, a plain slide: the rank titles roll past like an elevator display while
@@ -30,6 +31,10 @@ const STEP = 52; // row pitch; the lit band between the rails is one row tall
 const CY = 372; // centre of the band: halfway between the words' bottom (~140) and the bottom safe line
 const ROWS = 3; // titles shown above and below the band
 const RAIL_X = 24;
+// "Level N" fades in at WORD_IN, the ladder at INTRO; today's title pops over POP_D once it lands.
+const WORD_IN = 0.1, INTRO = 0.3, POP_D = 0.35;
+// outBack (core.ts) first reaches its end value 5/12 of the way in.
+const OVER = 5 / 12;
 
 export const level: StoryDef = {
   id: "level",
@@ -74,8 +79,19 @@ export const level: StoryDef = {
       return big.get(n)!;
     };
     const AT = END + 0.3;
+    const UNIT_AT = AT + 0.4;
+    const LAND = END + POP_D * OVER;
     return {
       end: AT + 1.4,
+      // "Level N" lands, a tick per level as the ladder rolls (tension while it climbs), today's title
+      // pops in with a hit, then the line under it.
+      cues: [
+        text(WORD_IN, 2, 0.8),
+        ...(steps ? ticks(T0, END, levelAt, 0.5) : []),
+        ...(END - T0 >= 0.6 ? [riser(LAND, LAND - T0, 0.6)] : []),
+        hit(LAND, "lock"),
+        text(UNIT_AT, 4, 0.6),
+      ],
       draw(g, t) {
         const S = PX.S;
         const n = levelAt(t);
@@ -89,7 +105,7 @@ export const level: StoryDef = {
           rect(g, RAIL_X, y, W - 2 * RAIL_X, 2, LIME, rail);
         }
         // Titles above (higher levels, still ahead) and below (passed), dimmer away from the band.
-        const intro = clamp((t - 0.3) / 0.4);
+        const intro = clamp((t - INTRO) / 0.4);
         for (let k = -ROWS - 1; k <= ROWS; k++) {
           if (k === 0) continue;
           const lvl = n - k;
@@ -105,7 +121,7 @@ export const level: StoryDef = {
         }
         // The lit title stays centred in the band; it pops when today's lands.
         const el = bigEl(n);
-        const k = landed ? clamp((t - END) / 0.35) : 1;
+        const k = landed ? clamp((t - END) / POP_D) : 1;
         const s = landed ? 0.85 + 0.15 * outBack(k) : 1, cy = el.box.y + el.box.h / 2;
         g.save();
         g.translate((W / 2) * S, cy);
@@ -113,8 +129,8 @@ export const level: StoryDef = {
         g.translate((-W / 2) * S, -cy);
         fade(g, el, intro);
         g.restore();
-        fade(g, wordEl(n), clamp((t - 0.1) / 0.3));
-        fade(g, unit, clamp((t - AT - 0.4) / 0.3));
+        fade(g, wordEl(n), clamp((t - WORD_IN) / 0.3));
+        fade(g, unit, clamp((t - UNIT_AT) / 0.3));
       },
     };
   },

@@ -3,6 +3,7 @@ import { ambient } from "../scene";
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { fitLines } from "./helpers-c";
+import { pops, tease, text } from "../sound";
 
 // #7 The Built chapter's hook (copy C, picked 2026-12-02): "Side projects: started. / Finished? Let's
 // check." No number in the words (COPY.md rule 1). Under them, one closed folder per repo started
@@ -34,7 +35,7 @@ function words(below: number) {
   return { heads, subs, belowTop: subTop + subH + 40 };
 }
 
-const H0 = 0.15, B0 = 0.6, S0 = 1.5;
+const H0 = 0.15, B0 = 0.6, S0 = 1.5, FSTEP = 0.07;
 
 export const FW = 34, FH = 26;
 export type Folder = { x: number; y: number };
@@ -72,12 +73,14 @@ export const builtHook: StoryDef = {
     const amb = ambient(71);
     return {
       end: S0 + 0.6,
+      // A swell left hanging, the headline, a pop per folder dropping in, then the doubt.
+      cues: [tease(0.05, S0 + 0.6), text(H0, 2), ...pops(s.items.map((_, i) => B0 + i * FSTEP), 0.55), text(S0, 4, 0.8)],
       draw(g, t) {
         amb(g, t, -8);
         s.heads.forEach((e) => fade(g, e, (t - H0) / 0.3));
         s.subs.forEach((e) => fade(g, e, (t - S0) / 0.3));
         s.items.forEach((f, i) => {
-          const k = clamp((t - B0 - i * 0.07) / 0.3);
+          const k = clamp((t - B0 - i * FSTEP) / 0.3);
           if (k <= 0) return;
           g.globalAlpha = Math.min(1, k * 2);
           drawFolder(g, f.x, f.y + (1 - outBack(k)) * -14);

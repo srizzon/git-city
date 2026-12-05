@@ -3,12 +3,16 @@ import { dayLabel, type CommitView } from "../view";
 import { ambient } from "../scene";
 import type { StoryDef } from "../story";
 import { clean, fitMessage, typer } from "./helpers-c";
+import { chime, hit, riser, tease, text, ticks } from "../sound";
 
 const MAXW = W - 2 * TEXT_EDGE;
 
 // The year's first commit, as two screens (the dev taps between them, like Spotify):
 // 1. the tease: the year's squares go dark day by day, back to the day of the first commit
 // 2. the reveal: that day's square grows into a terminal window and git prints the commit.
+
+/** How far into an outBack ease it first reaches its final value (it overshoots after). */
+const SETTLE = 5 / 12;
 
 const fade = (g: G, el: El, a: number) => {
   if (a <= 0) return;
@@ -23,7 +27,7 @@ export const firstCommitRewind: StoryDef = {
   make({ v }) {
     const c = v.x!.first!;
     const firstDoy = c.doy;
-    const R0 = 0.6, R1 = 3.4;
+    const R0 = 0.6, R1 = 3.4, LAND = 0.3;
     // The year's squares: months as rows, days as columns.
     const C = 8, GAP = 1, COLS = 31, ROWS = 12;
     const GW = COLS * (C + GAP) - GAP, GH = ROWS * (C + GAP) - GAP;
@@ -52,6 +56,8 @@ export const firstCommitRewind: StoryDef = {
     const amb = ambient(11);
     return {
       end: R1 + 0.6,
+      // A swell under the rewind, a tick each day it steps back, a chime when the first day settles.
+      cues: [tease(0.05, R1), text(0.05, 2), ...ticks(R0, R1, cur, 0.4), chime(R1 + LAND * SETTLE)],
       draw(g, t) {
         const S = PX.S;
         const d = cur(t);
@@ -59,7 +65,7 @@ export const firstCommitRewind: StoryDef = {
         amb(g, t, t > R0 && t < R1 ? 60 : -8);
         const a = clamp(t / 0.3);
         fade(g, head, a);
-        const land = t > R1 ? 1 + 0.12 * (1 - outBack(clamp((t - R1) / 0.3))) : 1;
+        const land = t > R1 ? 1 + 0.12 * (1 - outBack(clamp((t - R1) / LAND))) : 1;
         scaled(g, dateEl(d), land, (t - 0.15) / 0.3);
         // The year as it was up to the cursor; after it, unlit. The first day blinks once reached.
         g.globalAlpha = a;
@@ -153,11 +159,22 @@ export const firstCommit: StoryDef = {
     const msg = fit.lines.map((l, i) => L(l, fit.size, CREAM, IN, y + i * (fit.size + msgGap), "bold"));
     const rd = readLines.length ? lines(readLines, 16, CREAM, PY + PH + 32, 10) : null;
     const Z0 = 0.6, Z1 = 1.4;
-    const typeCmd = typer([cmd], [cmd.letters], Z1 + 0.25, 40);
-    const typeMsg = typer(msg, fit.lines.map((l) => l.length), typeCmd.end + 0.4, 34);
+    const CMD0 = Z1 + 0.25, CMD_CPS = 40, MSG_CPS = 34, DATE_IN = 0.15, READ_IN = 0.2;
+    const typeCmd = typer([cmd], [cmd.letters], CMD0, CMD_CPS);
+    const MSG0 = typeCmd.end + 0.4;
+    const typeMsg = typer(msg, fit.lines.map((l) => l.length), MSG0, MSG_CPS);
     const amb = ambient(11);
     return {
       end: typeMsg.end + 0.7,
+      // The square swells into the window and locks, a tick per typed letter, then the date and the reading.
+      cues: [
+        riser(Z1, Z1 - Z0, 0.6),
+        hit(Z1, "lock"),
+        ...ticks(CMD0, typeCmd.end, (t) => Math.floor((t - CMD0) * CMD_CPS), 0.6, { sfx: "key" }),
+        text(typeCmd.end + DATE_IN, 3, 0.6),
+        ...ticks(MSG0, typeMsg.end, (t) => Math.floor((t - MSG0) * MSG_CPS), 0.6, { sfx: "key" }),
+        ...(rd ? [text(typeMsg.end + READ_IN, 4, 0.6)] : []),
+      ],
       draw(g, t) {
         const S = PX.S;
         const z = easeIO(clamp((t - Z0) / (Z1 - Z0)));
@@ -198,9 +215,9 @@ export const firstCommit: StoryDef = {
           g.globalAlpha = 1;
         }
         typeCmd.draw(g, t);
-        fade(g, date, (t - typeCmd.end - 0.15) / 0.25);
+        fade(g, date, (t - typeCmd.end - DATE_IN) / 0.25);
         typeMsg.draw(g, t);
-        rd?.els.forEach((e, i) => fade(g, e, (t - typeMsg.end - 0.2 - i * 0.1) / 0.3));
+        rd?.els.forEach((e, i) => fade(g, e, (t - typeMsg.end - READ_IN - i * 0.1) / 0.3));
       },
     };
   },

@@ -147,10 +147,12 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
   // When the current page's animation is over (seconds on its clock).
   const settleAt = useRef(0);
 
-  // Each page plays its chapter's track.
+  // Each page plays its chapter's track. The finale has no clock of its own: it lands with a chime.
   useEffect(() => {
-    if (ready) music.current?.play(trackFor(i < PICK ? stories[i].id : null, ORDER));
-  }, [i, ready, PICK, stories]);
+    if (!ready) return;
+    music.current?.play(trackFor(i < PICK ? stories[i].id : null, ORDER));
+    if (i === END) music.current?.cue({ at: 0, sfx: "chime", note: 0, gain: 0.7 });
+  }, [i, ready, PICK, END, stories]);
 
   // Fit the 360x640 stage to the screen; draw at the screen's density.
   useEffect(() => {
@@ -197,7 +199,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
     const story = stories[i];
     let m: Motion | null = null;
     try {
-      m = story.make({ v, img, host: host.current, now, openShare: () => setStoryCards(allCards), saveSummary });
+      m = story.make({ v, img, host: host.current, now, openShare: () => setStoryCards(allCards), saveSummary, sound: (c) => music.current?.cue(c) });
     } catch (err) {
       console.error("wrapped story failed", story.id, err);
     }
@@ -211,7 +213,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
       const tn = now();
       if (m) m.draw(g, tn);
       // Sound cues the clock passed since the last frame; a jump (a tap finishing it) skips them.
-      if (m?.cues && tn - lastCue < 0.3) for (const c of m.cues) if (c.at > lastCue && c.at <= tn) music.current?.sfx(c.sfx, c.gain, c.duck);
+      if (m?.cues && tn - lastCue < 0.3) for (const c of m.cues) if (c.at > lastCue && c.at <= tn) music.current?.cue(c);
       lastCue = tn;
       const settled = (m?.end ?? story.share ?? 2.5) + 0.4;
       settleAt.current = settled;
@@ -255,7 +257,6 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
         p.getContext("2d")!.clearRect(0, 0, p.width, p.height);
       }
       dir.current = to > i ? 1 : -1;
-      music.current?.sfx("swipe", 0.4);
       setStoryCards(null);
       setI(to);
     },
@@ -306,7 +307,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
   }
   function begin() {
     music.current?.unlock();
-    music.current?.sfx("boot", 0.8);
+    music.current?.cue({ at: 0, sfx: "boot", gain: 0.8 });
     setStarted(true);
   }
   function up(e: React.PointerEvent<HTMLDivElement>) {
@@ -344,7 +345,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
   const shareable = !!story?.share && (!story.shareIf || story.shareIf(v)) && !!story.cards?.(vShare).length;
 
   return (
-    <main className="flex min-h-[100dvh] items-center justify-center bg-[#0d0d0f] sm:bg-[#060607]" onWheel={wheel}>
+    <main className="flex min-h-[100dvh] items-center justify-center bg-[#0d0d0f] sm:bg-[#060607]" onWheel={wheel} data-page={!ready ? "start" : i < PICK ? stories[i]?.id : i === LETTER ? "letter" : "finale"}>
       <div style={{ width: W * k, height: hs * k }} className="relative overflow-hidden">
         {/* The frame that slides out. */}
         <canvas ref={prev} className="pointer-events-none absolute left-0 top-0" style={{ width: W * k, height: hs * k, transform: "translateY(-100%)" }} />
@@ -366,7 +367,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
             {ready && (i >= PICK || storyCards) && <div className="absolute inset-0 z-20 bg-[#0d0d0f]" />}
             <div className="absolute left-0 z-20" style={{ top: dy, width: W, height: H, pointerEvents: ready && (i >= PICK || storyCards) ? "auto" : "none" }}>
               {ready && img && storyCards && <CardPicker v={vShare} img={img} dy={dy} list={storyCards} onBack={() => setStoryCards(null)} />}
-              {ready && i === LETTER && !storyCards && <FounderNote login={data.login} year={v.year} devs={devs} onNext={() => go(LETTER + 1)} sfx={(n, gn, d) => music.current?.sfx(n, gn, d)} />}
+              {ready && i === LETTER && !storyCards && <FounderNote login={data.login} year={v.year} devs={devs} onNext={() => go(LETTER + 1)} sfx={(c) => music.current?.cue(c)} />}
               {ready && i === END && !storyCards && <Finale login={data.login} year={v.year} cover={cover} onReplay={() => go(0)} onShare={allCards.length ? () => setStoryCards(allCards) : undefined} />}
             </div>
             {/* The same chrome on every page, like Spotify's. Header: back to the previous page on the left,

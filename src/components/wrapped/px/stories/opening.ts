@@ -1,5 +1,6 @@
 import { BORDER, CREAM, LIME, LV, MUTED, PX, W, clamp, easeIO, fmt, imageEl, label, outBack, outCubic, rnd, setSeed, tr, type El, type G } from "../core";
 import { ambient } from "../scene";
+import { hit, pops, riser, text, ticks } from "../sound";
 import type { StoryDef } from "../story";
 import type { Proof } from "../view";
 import { faceSrc, fitLabel } from "./helpers-a";
@@ -81,11 +82,15 @@ function queue(proof: Proof): StoryDef["make"] {
     const sx = mine.x, sy = mine.y;
     return {
       end: DROP + 0.6,
-      // A soft pop per face (the first few, then they blur into one), the counter, your face landing.
+      // The line, a pop per face walking up the scale, the count ticking, your face landing in its
+      // slot (outBack over 0.35 s first reaches it 5/12 of the way in), then the call.
       cues: [
-        ...tiles.slice(0, 10).map((q, k) => ({ at: q.at, sfx: "badge" as const, gain: 0.35 - k * 0.02 })),
-        ...(many ? [{ at: T0, sfx: "counter" as const, gain: 0.6 }] : []),
-        { at: DROP + 0.3, sfx: "lock", duck: true },
+        text(T0, 2),
+        ...pops(tiles.map((q) => q.at).sort((a, b) => a - b), 0.55),
+        ...(many ? ticks(T0, T1, (t) => count.value(t), 0.45) : []),
+        riser(DROP + 0.35 * (5 / 12), 0.6, 0.6),
+        hit(DROP + 0.35 * (5 / 12), "lock"),
+        text(NEXT, 4, 0.7),
       ],
       draw(g, t) {
         const S = PX.S;
@@ -161,12 +166,15 @@ function map(proof: Proof): StoryDef["make"] {
     const amb = ambient(23);
     return {
       end: ZOOM1 + 0.6,
-      // The lots light up with the count, the camera dives, your lot locks in.
+      // The line, the lots lighting with the count, the camera diving into your lot, your face
+      // locking in when the dive ends, then the call.
       cues: [
-        { at: T0, sfx: "scatter", gain: 0.7 },
-        ...(many ? [{ at: T0, sfx: "counter" as const, gain: 0.5 }] : []),
-        { at: ZOOM0, sfx: "dive", gain: 0.9 },
-        { at: ZOOM1, sfx: "lock", duck: true },
+        text(T0, 2),
+        { at: T0, sfx: "scatter", gain: 0.55 },
+        ...(many ? ticks(T0, T1, (t) => count.value(t), 0.4) : []),
+        { at: ZOOM0, sfx: "dive", gain: 0.8 },
+        hit(ZOOM1, "lock"),
+        text(ZOOM1 + 0.15, 4, 0.7),
       ],
       draw(g, t) {
         const S = PX.S;

@@ -1,5 +1,6 @@
 import { TOP, BORDER, CREAM, LIME, LV, PX, RAISED, TEXT_EDGE, BLEED, H, W, clamp, fmt, label, L as Lbl, outBack, textEl, tr, wpx, type El, type G } from "../core";
 import { ambient } from "../scene";
+import { hit, riser, text, ticks } from "../sound";
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { plural } from "./helpers-a";
@@ -138,9 +139,12 @@ export const totalKeyboard: StoryDef = {
       end: C.END + 1.2,
       // The keys type as fast as the count climbs, each new word levels up, Enter slams on the landing.
       cues: [
+        text(0.05, 2, 0.8),
         { at: T0, sfx: "typing", gain: 0.25 + 0.55 * busy },
-        ...ups.filter((at) => at < C.END - 0.12).map((at) => ({ at, sfx: "levelup" as const, gain: 0.5 })),
-        { at: C.END, sfx: "slam", duck: true },
+        ...ticks(T0, C.END, C.value, 0.35),
+        ...ups.filter((at) => at < C.END - 0.12).map((at, k) => ({ at, sfx: "up" as const, note: 2 + k, gain: 0.55 })),
+        riser(C.END, 1.0, 0.7),
+        hit(C.END, "slam"),
       ],
       draw(g, t) {
         amb(g, t, t > T0 && t < C.END ? -40 : -8);

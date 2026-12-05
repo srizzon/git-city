@@ -2,6 +2,7 @@ import { BORDER, CREAM, LIME, LV, MUTED, PX, TEXT_EDGE, W, clamp, fmt, label, ou
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { fitLines } from "./helpers-c";
+import { hit, riser, text } from "../sound";
 
 // #19 vibe check, approved 2026-12-03 as Meter: a needle swings from "by hand" to "full vibe" and
 // lands on an identity label from the share of sampled commits an AI co-signed (Co-Authored-By
@@ -75,8 +76,22 @@ export const vibe: StoryDef = {
     const fact = lines(T.line, [[16, 2], [12, 2]], CREAM, word[word.length - 1].bottom + 18, "bold");
     const kick = V.claude ? lines(tr(`"You're absolutely right!"`, `"Você está absolutamente certo!"`), [[12, 1], [12, 2]], MUTED, 486) : null;
     const END = 2.3;
+    // The needle swings up at SWING over SWEEP, then wobbles back; the word lands at WORD, the
+    // fact at FACT, Claude's catchphrase at KICK.
+    const SWING = 0.5, SWEEP = 0.6, WORD = END - 0.2, FACT = END + 0.2, KICK = END + 0.7;
     return {
       end: END + 1,
+      // The needle sweeps up to full vibe and drops back, tension while it wobbles, the word lands
+      // with a hit, then the fact and the catchphrase.
+      cues: [
+        text(0.05, 2, 0.8),
+        { at: SWING, sfx: "up", note: 0, gain: 0.6 },
+        { at: SWING + SWEEP, sfx: "down", note: 4, gain: 0.5 },
+        riser(WORD, WORD - SWING - SWEEP, 0.6),
+        hit(WORD, "lock"),
+        text(FACT, 4, 0.6),
+        ...(kick ? [text(KICK, 3, 0.5)] : []),
+      ],
       draw(g, t) {
         fade(g, head, clamp(t / 0.3));
         // The dial: blocks along a half circle, dark to lime.
@@ -88,16 +103,16 @@ export const vibe: StoryDef = {
         fade(g, left, clamp((t - 0.3) / 0.3));
         fade(g, right, clamp((t - 0.5) / 0.3));
         // The needle sweeps all the way, comes back, wobbles and settles.
-        const s = t - 0.5;
+        const s = t - SWING;
         let p = 0;
-        if (s > 0) p = s < 0.6 ? outCubic(s / 0.6) : target + (1 - target) * Math.exp(-(s - 0.6) * 5) * Math.cos((s - 0.6) * 12);
+        if (s > 0) p = s < SWEEP ? outCubic(s / SWEEP) : target + (1 - target) * Math.exp(-(s - SWEEP) * 5) * Math.cos((s - SWEEP) * 12);
         const a = -Math.PI / 2 + clamp(p) * Math.PI;
         for (let i = 0; i < 80; i += 2) rect(g, cx + Math.sin(a) * i - 2, cy - Math.cos(a) * i - 2, 4, 4, CREAM);
         rect(g, cx - 8, cy - 8, 16, 16, BORDER);
         rect(g, cx - 4, cy - 4, 8, 8, LIME);
-        word.forEach((e, i) => fade(g, e, clamp((t - END + 0.2 - i * 0.1) / 0.25)));
-        fact.forEach((e, i) => fade(g, e, clamp((t - END - 0.2 - i * 0.1) / 0.3)));
-        kick?.forEach((e) => fade(g, e, clamp((t - END - 0.7) / 0.3)));
+        word.forEach((e, i) => fade(g, e, clamp((t - WORD - i * 0.1) / 0.25)));
+        fact.forEach((e, i) => fade(g, e, clamp((t - FACT - i * 0.1) / 0.3)));
+        kick?.forEach((e) => fade(g, e, clamp((t - KICK) / 0.3)));
       },
     };
   },
