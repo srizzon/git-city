@@ -77,7 +77,11 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
       .catch(() => {});
   }, [data.login, initialCity.lot]);
 
-  const ready = !!img && extra !== undefined;
+  const loaded = !!img && extra !== undefined;
+  // The Wrapped starts on a tap, not on load: browsers only play sound after one, and the opening
+  // should play with its sound.
+  const [started, setStarted] = useState(false);
+  const ready = loaded && started;
   // The soundtrack: made once, starts on the first tap (see music.ts).
   const music = useRef<Music | null>(null);
   // Read here, not in the effect: the header that shows it only renders on the client, once ready.
@@ -96,7 +100,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
   // Stories read the data as it was when the Wrapped opened; the picker gets the latest lot.
   const v = useMemo(() => makeView(data, initialCity, extra?.story ?? null, extra?.game ?? null, proof), [data, initialCity, extra, lang, proof]); // eslint-disable-line react-hooks/exhaustive-deps
   const vShare = useMemo(() => makeView(data, city, extra?.story ?? null, extra?.game ?? null, proof), [data, city, extra, lang, proof]); // eslint-disable-line react-hooks/exhaustive-deps
-  const stories = useMemo<StoryDef[]>(() => (ready ? playlist((s) => !s.when || s.when(v)) : []), [v, ready]);
+  const stories = useMemo<StoryDef[]>(() => (loaded ? playlist((s) => !s.when || s.when(v)) : []), [v, loaded]);
   // PICK: the first page after the stories, the founder's letter; END: the finale, after it.
   const PICK = stories.length, LETTER = stories.length, END = stories.length + 1;
   // Your cards, from the finale: the year's cards (Tiles leads, it's the one on show), the challenge
@@ -199,11 +203,16 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
     }
     let raf = 0;
     let shown = false;
+    let lastCue = -0.001;
     const frame = () => {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, cv.width, cv.height);
       g.setTransform(1, 0, 0, 1, 0, Math.round(dy * S));
-      if (m) m.draw(g, now());
+      const tn = now();
+      if (m) m.draw(g, tn);
+      // Sound cues the clock passed since the last frame; a jump (a tap finishing it) skips them.
+      if (m?.cues && tn - lastCue < 0.3) for (const c of m.cues) if (c.at > lastCue && c.at <= tn) music.current?.sfx(c.sfx, c.gain, c.duck);
+      lastCue = tn;
       const settled = (m?.end ?? story.share ?? 2.5) + 0.4;
       settleAt.current = settled;
       if (!shown && now() >= settled) {
@@ -246,6 +255,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
         p.getContext("2d")!.clearRect(0, 0, p.width, p.height);
       }
       dir.current = to > i ? 1 : -1;
+      music.current?.sfx("swipe", 0.4);
       setStoryCards(null);
       setI(to);
     },
@@ -254,8 +264,12 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (!ready || (e.target as HTMLElement)?.tagName === "INPUT") return;
+      if (!loaded || (e.target as HTMLElement)?.tagName === "INPUT") return;
       music.current?.unlock();
+      if (!started) {
+        if (["ArrowDown", "ArrowRight", " ", "Enter", "PageDown"].includes(e.key)) begin();
+        return;
+      }
       if (storyCards) return; // the story's share carousel is open: its own keys
       if (["ArrowDown", "ArrowRight", " ", "PageDown"].includes(e.key)) {
         e.preventDefault();
@@ -268,7 +282,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [i, go, ready, PICK, storyCards]);
+  }, [i, go, ready, loaded, started, PICK, storyCards]);
 
   // Mouse wheel / trackpad: one page per gesture.
   const wheelAt = useRef(0);
@@ -290,10 +304,16 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
     press.current = { at: performance.now(), x: e.clientX, y: e.clientY };
     clock.current.pausedAt = performance.now();
   }
+  function begin() {
+    music.current?.unlock();
+    music.current?.sfx("boot", 0.8);
+    setStarted(true);
+  }
   function up(e: React.PointerEvent<HTMLDivElement>) {
     const p = press.current;
     press.current = null;
     resume();
+    if (loaded && !started) return begin();
     if (!p || !ready) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     if (Math.abs(dy) > SWIPE && Math.abs(dy) > Math.abs(dx)) return go(i + (dy < 0 ? 1 : -1));
@@ -340,13 +360,13 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
           >
             <canvas ref={canvas} className="absolute left-0 top-0" style={{ width: W, height: hs, display: i < PICK ? "block" : "none" }} />
             <div ref={host} className="wpx absolute left-0" style={{ top: dy, width: W, height: H }} />
-            {!ready && <Loading />}
+            {!ready && <Loading start={loaded ? (touch ? tr("Tap to start", "Toque para começar") : tr("Click to start", "Clique para começar")) : null} />}
             <div className="wpx-grain pointer-events-none absolute inset-0" style={{ zIndex: 39 }} />
             {/* The share carousel and the end page are laid out on the 640 stage, centred on a tall phone. */}
             {ready && (i >= PICK || storyCards) && <div className="absolute inset-0 z-20 bg-[#0d0d0f]" />}
             <div className="absolute left-0 z-20" style={{ top: dy, width: W, height: H, pointerEvents: ready && (i >= PICK || storyCards) ? "auto" : "none" }}>
               {ready && img && storyCards && <CardPicker v={vShare} img={img} dy={dy} list={storyCards} onBack={() => setStoryCards(null)} />}
-              {ready && i === LETTER && !storyCards && <FounderNote login={data.login} year={v.year} devs={devs} onNext={() => go(LETTER + 1)} />}
+              {ready && i === LETTER && !storyCards && <FounderNote login={data.login} year={v.year} devs={devs} onNext={() => go(LETTER + 1)} sfx={(n, gn, d) => music.current?.sfx(n, gn, d)} />}
               {ready && i === END && !storyCards && <Finale login={data.login} year={v.year} cover={cover} onReplay={() => go(0)} onShare={allCards.length ? () => setStoryCards(allCards) : undefined} />}
             </div>
             {/* The same chrome on every page, like Spotify's. Header: back to the previous page on the left,
@@ -379,7 +399,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
                 )}
                 {shareAt === i && (
                   <p key={`t${i}`} className="wpx-foot-tap">
-                    {i === 0 ? (touch ? tr("Tap to start", "Toque para começar") : tr("Click to start", "Clique para começar")) : touch ? tr("Tap to continue", "Toque para continuar") : tr("Click to continue", "Clique para continuar")}
+                    {touch ? tr("Tap to continue", "Toque para continuar") : tr("Click to continue", "Clique para continuar")}
                   </p>
                 )}
               </div>
@@ -402,8 +422,9 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
   );
 }
 
-/** While the year loads: the squares of a year light up one by one. */
-function Loading() {
+/** While the year loads: the squares of a year light up one by one. Once it's in, the same screen
+ * asks for the tap that starts it (and its sound). */
+function Loading({ start }: { start: string | null }) {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-6">
       {/* The Git City mark, as on the app icon: GIT in cream over CITY in lime. */}
@@ -416,9 +437,15 @@ function Loading() {
           <i key={j} className="wpx-load block h-[10px] w-[10px]" style={{ animationDelay: `${(j % 13) * 0.09 + Math.floor(j / 13) * 0.03}s` }} />
         ))}
       </div>
-      <p className="text-[12px] text-[#8c8c9c]" style={{ letterSpacing: 2 }}>
-        {tr("Unwrapping your year...", "Abrindo seu ano...")}
-      </p>
+      {start ? (
+        <p className="text-[12px] text-[#c8e64a]" style={{ letterSpacing: 2, animation: "wpx-blink 1.2s steps(1) infinite" }}>
+          {start}
+        </p>
+      ) : (
+        <p className="text-[12px] text-[#8c8c9c]" style={{ letterSpacing: 2 }}>
+          {tr("Unwrapping your year...", "Abrindo seu ano...")}
+        </p>
+      )}
     </div>
   );
 }

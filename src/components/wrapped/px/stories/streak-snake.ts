@@ -109,8 +109,21 @@ export const streakSnake: StoryDef = {
       return { x: bx + (r % 2 ? COLS - 1 - c : c) * C, y: by + r * C, dir: r % 2 ? -1 : 1 };
     };
     const over = place(textEl("GAME OVER", 16, 0, CREAM, { font: "bold" }), { cx: W / 2, cy: by + (ROWS * C) / 2 });
+    // A blip per cell the snake eats, at most ~20 a second so a long run buzzes instead of clipping.
+    const eats: { at: number; sfx: "eat"; gain: number }[] = [];
+    let lastK = 0, lastAt = -1;
+    for (let t = T0; t <= END; t += 1 / 120) {
+      const k = Math.max(0, Math.round((countAt(R.N, t) / R.N) * L) - 1);
+      if (k !== lastK && t - lastAt >= 0.05) {
+        eats.push({ at: t, sfx: "eat", gain: 0.35 });
+        lastAt = t;
+      }
+      lastK = k;
+    }
     return {
       end: END + 1,
+      // It eats day by day; a broken streak ends in GAME OVER, a running one in the level-clear jingle.
+      cues: [...eats, R.running ? { at: END, sfx: "win", duck: true } : { at: END, sfx: "gameover", duck: true }],
       draw(g, t) {
         tx.draw(g, t);
         rect(g, bx - 4, by - 4, COLS * C + 8, ROWS * C + 8, BORDER);

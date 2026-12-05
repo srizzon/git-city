@@ -132,8 +132,16 @@ export const totalKeyboard: StoryDef = {
     // A quiet year types quietly: 9 contributions barely touch the keys, 10k hammer them.
     const busy = clamp(Math.log10(v.total + 1) / 4);
     const enterLbl = Lbl("↵", 12, LIME, keys[enterI].x + keys[enterI].w / 2 - 5, r2 + 6, "bold");
+    // The count crosses each tier's floor at T0 + RUN * (floor / N)^(1/2.6) (the inverse of its ease).
+    const ups = C.T.slice(1, C.finalI + 1).map((tier) => T0 + RUN * Math.pow(tier.n / C.N, 1 / 2.6));
     return {
       end: C.END + 1.2,
+      // The keys type as fast as the count climbs, each new word levels up, Enter slams on the landing.
+      cues: [
+        { at: T0, sfx: "typing", gain: 0.25 + 0.55 * busy },
+        ...ups.filter((at) => at < C.END - 0.12).map((at) => ({ at, sfx: "levelup" as const, gain: 0.5 })),
+        { at: C.END, sfx: "slam", duck: true },
+      ],
       draw(g, t) {
         amb(g, t, t > T0 && t < C.END ? -40 : -8);
         C.draw(g, t);

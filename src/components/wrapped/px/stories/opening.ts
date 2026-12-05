@@ -81,6 +81,12 @@ function queue(proof: Proof): StoryDef["make"] {
     const sx = mine.x, sy = mine.y;
     return {
       end: DROP + 0.6,
+      // A soft pop per face (the first few, then they blur into one), the counter, your face landing.
+      cues: [
+        ...tiles.slice(0, 10).map((q, k) => ({ at: q.at, sfx: "badge" as const, gain: 0.35 - k * 0.02 })),
+        ...(many ? [{ at: T0, sfx: "counter" as const, gain: 0.6 }] : []),
+        { at: DROP + 0.3, sfx: "lock", duck: true },
+      ],
       draw(g, t) {
         const S = PX.S;
         for (const q of tiles) {
@@ -155,6 +161,13 @@ function map(proof: Proof): StoryDef["make"] {
     const amb = ambient(23);
     return {
       end: ZOOM1 + 0.6,
+      // The lots light up with the count, the camera dives, your lot locks in.
+      cues: [
+        { at: T0, sfx: "scatter", gain: 0.7 },
+        ...(many ? [{ at: T0, sfx: "counter" as const, gain: 0.5 }] : []),
+        { at: ZOOM0, sfx: "dive", gain: 0.9 },
+        { at: ZOOM1, sfx: "lock", duck: true },
+      ],
       draw(g, t) {
         const S = PX.S;
         const z = easeIO(clamp((t - ZOOM0) / (ZOOM1 - ZOOM0)));

@@ -133,6 +133,8 @@ export const hit: StoryDef = {
     const T = B0 + rows.length * BSTEP + 0.2, DUR = 1.2, LAND = T + DUR;
     return {
       end: LAND + 0.6,
+      // Each badge pops, the stars twinkle up while they count, the total lands with a punch.
+      cues: [...bs.map((_, i) => ({ at: B0 + i * BSTEP, sfx: "badge" as const, gain: 0.7 })), { at: T, sfx: "stars", gain: 0.7 }, { at: LAND, sfx: "punch", duck: true }],
       draw(g, t) {
         amb(g, t, -8);
         fade(g, head, (t - 0.1) / 0.3);

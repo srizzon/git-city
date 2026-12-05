@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { tr } from "./px/core";
+import type { Sfx } from "./music";
 
 // After the stories, before the cards: a short letter from the founder. Thanks, how many devs the
 // city has (the only highlight, counting up inside the sentence), and in December, with 100k in
@@ -14,18 +15,34 @@ const DONE = 5.2;
 // Sam's signature, one stroke path in its own box, drawn in the order it was written.
 const SIG = { d: "M6 34 C 14 26, 22 12, 26 4 C 22 6, 16 12, 18 18 C 20 24, 28 26, 24 32 C 20 38, 10 36, 8 32 C 16 30, 22 24, 28 26 C 32 28, 34 24, 38 22 C 40 28, 44 28, 46 22 C 48 28, 52 28, 54 22 C 56 28, 60 28, 62 24 C 66 18, 70 4, 72 6 C 74 10, 70 28, 76 28 C 90 28, 100 22, 104 20", vb: "0 0 110 40" };
 
+// Its sounds, on the same clock: the count ticks up, each line lands softly, the pen signs.
+const CUES: { at: number; sfx: Sfx; gain?: number; duck?: boolean }[] = [
+  { at: 0.9, sfx: "counter", gain: 0.5 },
+  { at: 2.6, sfx: "badge", gain: 0.4 },
+  { at: 3.0, sfx: "badge", gain: 0.4 },
+  { at: 3.6, sfx: "pen", duck: true },
+];
+
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const out3 = (x: number) => 1 - Math.pow(1 - clamp(x), 3);
 const inOut2 = (x: number) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 
-export default function FounderNote({ login, year, devs, onNext }: { login: string; year: number; devs: number; onNext: () => void }) {
+export default function FounderNote({ login, year, devs, onNext, sfx }: { login: string; year: number; devs: number; onNext: () => void; sfx?: (n: Sfx, gain?: number, duck?: boolean) => void }) {
   const [t, setT] = useState(0);
   const t0 = useRef(0);
+  // The latest sound callback, read by the frame loop without restarting it.
+  const play = useRef(sfx);
+  useEffect(() => {
+    play.current = sfx;
+  });
   useEffect(() => {
     t0.current = performance.now();
-    let raf = 0;
+    let raf = 0, last = -0.001;
     const frame = () => {
       const s = (performance.now() - t0.current) / 1000;
+      // A tap that finishes the letter jumps the clock: the cues it jumps over stay quiet.
+      if (s - last < 0.3) for (const c of CUES) if (c.at > last && c.at <= s) play.current?.(c.sfx, c.gain, c.duck);
+      last = s;
       setT(s);
       if (s < DONE + 0.5) raf = requestAnimationFrame(frame);
     };
