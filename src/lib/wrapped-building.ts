@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { createDeveloperFromGitHub } from "@/lib/create-developer";
 import { assignCityLot, getCityLot } from "@/lib/city-lots";
@@ -93,3 +94,15 @@ export async function getWrappedCity(login: string): Promise<WrappedCity> {
     lot: lot ? { x: lot.x, z: lot.z, downtown: lot.downtown } : null,
   };
 }
+
+/** Every building in Git City, for the founder's letter at the end of the Wrapped. Counted at most
+ * every ten minutes: a head count over developers isn't free, and the letter only needs it close. */
+export const getCityDevCount = unstable_cache(
+  async (): Promise<number> => {
+    const { count, error } = await getSupabaseAdmin().from("developers").select("id", { count: "exact", head: true });
+    if (error || count == null) throw new Error("city dev count failed");
+    return count;
+  },
+  ["wrapped-city-devs"],
+  { revalidate: 600 },
+);
