@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronLeft, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronUp, Volume2, VolumeX } from "lucide-react";
 import type { WrappedCity, WrappedData, WrappedGame, WrappedStory } from "@/lib/wrapped-shared";
 import { H, PX, W, fontReady, loadAvatar, setLang, tr, type WLang } from "./px/core";
 import { makeView, type Proof } from "./px/view";
 import { cardsFor, renderCard, ACCENTS } from "./px/cards";
 import type { Motion, StoryDef } from "./px/story";
-import { playlist } from "./px/stories/index-c";
+import { ALL_STORIES, playlist } from "./px/stories/index-c";
+import { Music, trackFor } from "./music";
 import CardPicker, { download } from "./CardPicker";
 import type { Card } from "./px/cards";
 import Finale from "./Finale";
@@ -23,6 +24,8 @@ import "./px/wpx.css";
 // stories never changes while it plays. After the stories: the finale, which opens your cards.
 
 const HOLD_MS = 220;
+/** Every story id in play order, so a story knows its chapter's track. */
+const ORDER = ALL_STORIES.map((s) => s.id);
 const SWIPE = 40;
 /** The longest wait for the story extras before playing without them. */
 const EXTRAS_WAIT_MS = 25_000;
@@ -75,6 +78,21 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
   }, [data.login, initialCity.lot]);
 
   const ready = !!img && extra !== undefined;
+  // The soundtrack: made once, starts on the first tap (see music.ts).
+  const music = useRef<Music | null>(null);
+  // Read here, not in the effect: the header that shows it only renders on the client, once ready.
+  const [soundOn, setSoundOn] = useState(() => typeof localStorage === "undefined" || localStorage.getItem("wrapped-sound") !== "off");
+  useEffect(() => {
+    const m = new Music();
+    music.current = m;
+    const away = () => m.hold(document.hidden);
+    document.addEventListener("visibilitychange", away);
+    return () => {
+      document.removeEventListener("visibilitychange", away);
+      m.dispose();
+      music.current = null;
+    };
+  }, []);
   // Stories read the data as it was when the Wrapped opened; the picker gets the latest lot.
   const v = useMemo(() => makeView(data, initialCity, extra?.story ?? null, extra?.game ?? null, proof), [data, initialCity, extra, lang, proof]); // eslint-disable-line react-hooks/exhaustive-deps
   const vShare = useMemo(() => makeView(data, city, extra?.story ?? null, extra?.game ?? null, proof), [data, city, extra, lang, proof]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -124,6 +142,11 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
   const dir = useRef(0);
   // When the current page's animation is over (seconds on its clock).
   const settleAt = useRef(0);
+
+  // Each page plays its chapter's track.
+  useEffect(() => {
+    if (ready) music.current?.play(trackFor(i < PICK ? stories[i].id : null, ORDER));
+  }, [i, ready, PICK, stories]);
 
   // Fit the 360x640 stage to the screen; draw at the screen's density.
   useEffect(() => {
@@ -232,6 +255,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (!ready || (e.target as HTMLElement)?.tagName === "INPUT") return;
+      music.current?.unlock();
       if (storyCards) return; // the story's share carousel is open: its own keys
       if (["ArrowDown", "ArrowRight", " ", "PageDown"].includes(e.key)) {
         e.preventDefault();
@@ -262,6 +286,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
     }
   }
   function down(e: React.PointerEvent<HTMLDivElement>) {
+    music.current?.unlock();
     press.current = { at: performance.now(), x: e.clientX, y: e.clientY };
     clock.current.pausedAt = performance.now();
   }
@@ -335,6 +360,9 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
                     <ChevronLeft size={16} aria-hidden />
                   </button>
                 )}
+                <button onPointerDown={stop} onPointerUp={stop} onClick={() => music.current && setSoundOn(music.current.toggle())} aria-label={soundOn ? tr("Sound off", "Desligar som") : tr("Sound on", "Ligar som")} className="wpx-head-sound">
+                  {soundOn ? <Volume2 size={16} aria-hidden /> : <VolumeX size={16} aria-hidden />}
+                </button>
                 <span className="wpx-head-mark">
                   <b className="text-[#e8dcc8]">Git</b> <b className="text-[#c8e64a]">City</b>
                 </span>

@@ -48,6 +48,8 @@
 /* Back: a plain thin chevron on the grid's left edge, centred on the mark's line. */
 .wpx .wpx-head .wpx-head-back { position: absolute; left: 36px; top: 0; width: 32px; height: 32px; padding: 0; background: none; border: 0; display: flex; align-items: center; color: #8c8c9c; pointer-events: auto; }
 .wpx .wpx-head .wpx-head-back:hover { color: #e8dcc8; }
+.wpx .wpx-head .wpx-head-sound { position: absolute; right: 36px; top: 0; width: 32px; height: 32px; padding: 0; background: none; border: 0; display: flex; align-items: center; justify-content: flex-end; color: #8c8c9c; pointer-events: auto; }
+.wpx .wpx-head .wpx-head-sound:hover { color: #e8dcc8; }
 /* Footer: share 36 tall, 16 above the tap line; the tap line's bottom 24 from the screen's. */
 .wpx .wpx-foot { position: absolute; left: 0; right: 0; bottom: 24px; height: 64px; z-index: 41; pointer-events: none; }
 .wpx .wpx-foot button { letter-spacing: 1px; pointer-events: auto; }
