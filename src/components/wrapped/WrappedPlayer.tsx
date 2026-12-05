@@ -12,6 +12,8 @@ import { playlist } from "./px/stories/index-c";
 import CardPicker, { download } from "./CardPicker";
 import type { Card } from "./px/cards";
 import Finale from "./Finale";
+import FounderNote from "./FounderNote";
+import { challenge, templates } from "./px/end-cards";
 import { useWrappedViewer } from "./useWrappedLive";
 import "./px/wpx.css";
 
@@ -30,7 +32,7 @@ const SLIDE = { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" };
 
 type Extra = { story: WrappedStory | null; game: WrappedGame | null };
 
-export default function WrappedPlayer({ data, city: initialCity, lang, proof }: { data: WrappedData; city: WrappedCity; lang: WLang; proof?: Proof }) {
+export default function WrappedPlayer({ data, city: initialCity, lang, proof, devs = 0 }: { data: WrappedData; city: WrappedCity; lang: WLang; proof?: Proof; devs?: number }) {
   // The engine reads one global language; set it before any view or story is made.
   setLang(lang);
   // Counts this player on the landing's "unwrapping right now".
@@ -77,13 +79,27 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof }: 
   const v = useMemo(() => makeView(data, initialCity, extra?.story ?? null, extra?.game ?? null, proof), [data, initialCity, extra, lang, proof]); // eslint-disable-line react-hooks/exhaustive-deps
   const vShare = useMemo(() => makeView(data, city, extra?.story ?? null, extra?.game ?? null, proof), [data, city, extra, lang, proof]); // eslint-disable-line react-hooks/exhaustive-deps
   const stories = useMemo<StoryDef[]>(() => (ready ? playlist((s) => !s.when || s.when(v)) : []), [v, ready]);
-  // PICK: the first page after the stories; END: the finale, the same page.
-  const PICK = stories.length, END = stories.length;
-  // Your cards, from the finale: each story's first share card, the ones designed with it.
-  const allCards = useMemo<Card[]>(
-    () => stories.flatMap((s) => (s.share && (!s.shareIf || s.shareIf(v)) ? (s.cards?.(vShare) ?? []).slice(0, 1) : [])),
-    [stories, v, vShare],
-  );
+  // PICK: the first page after the stories, the founder's letter; END: the finale, after it.
+  const PICK = stories.length, LETTER = stories.length, END = stories.length + 1;
+  // Your cards, from the finale: the year's cards (Tiles leads, it's the one on show), the challenge
+  // for a friend, then each story's first share card.
+  const allCards = useMemo<Card[]>(() => {
+    const firsts = stories.flatMap((s) => (s.share && (!s.shareIf || s.shareIf(v)) ? (s.cards?.(vShare) ?? []).slice(0, 1) : []));
+    return [...templates(vShare), challenge(), ...firsts];
+  }, [stories, v, vShare]);
+  // The finale's picture: the lead card, drawn once the photo is in.
+  const [cover, setCover] = useState<string | null>(null);
+  useEffect(() => {
+    if (!img || !allCards.length) return;
+    let live = true;
+    const card = allCards[0];
+    Promise.resolve(card.ready).then(() => {
+      if (live) setCover(renderCard(card, { v: vShare, img, acc: ACCENTS[0][1], map: null }, "story", 2).toDataURL("image/png"));
+    });
+    return () => {
+      live = false;
+    };
+  }, [img, allCards, vShare]);
 
   // Review links: ?s=<story id> opens on that story (read once, on the client).
   const [want] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("s")));
@@ -305,7 +321,8 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof }: 
             {ready && (i >= PICK || storyCards) && <div className="absolute inset-0 z-20 bg-[#0d0d0f]" />}
             <div className="absolute left-0 z-20" style={{ top: dy, width: W, height: H, pointerEvents: ready && (i >= PICK || storyCards) ? "auto" : "none" }}>
               {ready && img && storyCards && <CardPicker v={vShare} img={img} dy={dy} list={storyCards} onBack={() => setStoryCards(null)} />}
-              {ready && i === END && !storyCards && <Finale login={data.login} onReplay={() => go(0)} onCards={allCards.length ? () => setStoryCards(allCards) : undefined} />}
+              {ready && i === LETTER && !storyCards && <FounderNote login={data.login} year={v.year} devs={devs} onNext={() => go(LETTER + 1)} />}
+              {ready && i === END && !storyCards && <Finale login={data.login} year={v.year} cover={cover} onReplay={() => go(0)} onShare={allCards.length ? () => setStoryCards(allCards) : undefined} />}
             </div>
             {/* The same chrome on every page, like Spotify's. Header: back to the previous page on the left,
                 the Git City mark in the middle. Footer, once the page settles: share (when the page has a card) and,
