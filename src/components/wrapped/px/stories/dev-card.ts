@@ -150,13 +150,16 @@ export function front(v: View, img: HTMLImageElement, acc = LIME) {
       ? { k: tr("RESIDENT #", "MORADOR #"), v: fmt(v.resident.no), pct: false }
       : { k: tr("DAYS ON", "DIAS ATIVO"), v: fmt(v.activeDays), pct: false };
     const b = { k: tr("CONTRIBUTIONS", "CONTRIBUIÇÕES"), v: fmt(v.total) };
-  const COL = X0 + Math.round(IW * 0.42);
+  const COL = X0 + Math.round(IW * 0.5);
   const ak = place(textEl(a.k, 8, 0, MUTED), { left: X0, top: DIV + 12 });
-  const av = place(textEl(a.v, 24, 0, CREAM, { font: "bold" }), { left: X0, top: DIV + 26 });
+  // Both numbers shrink to fit their own column (a 5-digit resident number ran into the
+  // contributions) and share one size, so they sit on one baseline.
+  const fits = (str: string, room: number, z: number) => wpx(textEl(str, z, 0, CREAM, { font: "bold" })) <= room;
+  const aRoom = COL - X0 - 10 - (a.pct ? 12 : 0), bRoom = X1 - COL;
+  const ns = [24, 20, 16, 12].find((z) => fits(a.v, aRoom, z) && fits(b.v, bRoom, z)) ?? 12;
+  const av = place(textEl(cutTo(a.v, ns, aRoom, "bold"), ns, 0, CREAM, { font: "bold" }), { left: X0, top: DIV + 26 + (24 - ns) });
   const bk = place(textEl(b.k, 8, 0, MUTED), { left: COL, top: DIV + 12 });
-  // Big totals shrink to fit their column, on the same baseline as the first number.
-  const bs = [24, 20, 16].find((z) => wpx(textEl(b.v, z, 0, CREAM, { font: "bold" })) <= X1 - COL) ?? 16;
-  const bv = place(textEl(cutTo(b.v, bs, X1 - COL, "bold"), bs, 0, CREAM, { font: "bold" }), { left: COL, top: DIV + 26 + (24 - bs) });
+  const bv = place(textEl(cutTo(b.v, ns, bRoom, "bold"), ns, 0, CREAM, { font: "bold" }), { left: COL, top: DIV + 26 + (24 - ns) });
   const artBottom = topOfText - 16;
   const art = grid(v, artBottom);
   const r = Math.max(30, Math.min(60, Math.round((artBottom - CY - F - 8) / 2) - 14));
