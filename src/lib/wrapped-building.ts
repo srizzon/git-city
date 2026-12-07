@@ -94,18 +94,20 @@ export const getWrappedRanking = unstable_cache(
   { revalidate: 60 },
 );
 
-/** One dev's place: how many have more contributions, plus one. Null when they're not in it. */
-export async function getWrappedRank(login: string, year: number): Promise<{ rank: number; of: number; contributions: number } | null> {
+/** One dev's place: how many have more contributions, plus one, and the dev right above them.
+ * Null when they're not in it. */
+export async function getWrappedRank(login: string, year: number): Promise<{ rank: number; of: number; contributions: number; above: { login: string; contributions: number } | null } | null> {
   const sb = getSupabaseAdmin();
   const { data } = await sb.from("wrapped_opens").select("contributions").eq("login", login.toLowerCase()).eq("year", year).maybeSingle();
   const mine = (data as { contributions: number | null } | null)?.contributions;
   if (!mine) return null;
-  const [above, all] = await Promise.all([
+  const [above, all, next] = await Promise.all([
     sb.from("wrapped_opens").select("login", { count: "exact", head: true }).eq("year", year).gt("contributions", mine),
     sb.from("wrapped_opens").select("login", { count: "exact", head: true }).eq("year", year).gt("contributions", 0),
+    sb.from("wrapped_opens").select("login, contributions").eq("year", year).gt("contributions", mine).order("contributions", { ascending: true }).limit(1).maybeSingle(),
   ]);
   if (above.error || all.error) return null;
-  return { rank: (above.count ?? 0) + 1, of: all.count ?? 0, contributions: mine };
+  return { rank: (above.count ?? 0) + 1, of: all.count ?? 0, contributions: mine, above: (next.data as { login: string; contributions: number } | null) ?? null };
 }
 
 export interface WrappedProof {
