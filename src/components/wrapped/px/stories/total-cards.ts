@@ -50,7 +50,7 @@ const titleCard: Card = {
       const c = mine ? acc : i < at ? MUTED : "#4a4a54";
       const ty = y + Math.round(ROW / 2) - 4; // the row's text, centred as it was at 32
       const bh = Math.min(20, ROW - 6);
-      if (mine) rect(g, TEXT_EDGE, ty + 6 - bh / 2, 4, bh, acc);
+      if (mine) rect(g, TEXT_EDGE, ty + 4 - bh / 2, 4, bh, acc); // centred on the 12px caps
       const r = text(`${fmt(t.n)}+`, 12, mine ? acc : i < at ? MUTED : "#4a4a54", { top: ty, right: RIGHT });
       r.draw(g);
       const x = TEXT_EDGE + (mine ? 16 : 0);
