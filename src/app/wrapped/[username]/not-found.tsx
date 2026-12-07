@@ -1,4 +1,4 @@
-import Link from "next/link";
+import BackToWrapped from "@/components/wrapped/BackToWrapped";
 import UnwrapForm from "@/components/wrapped/UnwrapForm";
 import TrackView from "@/components/wrapped/TrackView";
 
@@ -10,7 +10,7 @@ export default function WrappedNotFound() {
         <p className="text-3xl text-cream">No such dev</p>
         <p className="text-sm text-muted normal-case">That GitHub username doesn&apos;t exist, or it&apos;s an organization. Try another.</p>
         <UnwrapForm where="not_found" />
-        <Link href="/wrapped" className="inline-block text-xs text-muted hover:text-cream">&larr; Wrapped</Link>
+        <BackToWrapped className="inline-block text-xs text-muted hover:text-cream">&larr; Wrapped</BackToWrapped>
       </div>
     </main>
   );

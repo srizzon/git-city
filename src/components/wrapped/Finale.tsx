@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { normalizeLogin } from "@/lib/wrapped-shared";
 import { tr } from "./px/core";
 import { track } from "@/lib/wrapped-track";
+import BackToWrapped from "./BackToWrapped";
 
 // The end of the Wrapped has one job: share it. Your card on show and one button that opens
 // every card to post. Sent here to compare with someone (the landing's wall or famous devs),
@@ -68,9 +68,9 @@ export default function Finale({
           {tr("Watch again", "Ver de novo")}
         </button>
         <span aria-hidden>·</span>
-        <Link href="/wrapped" onClick={() => track("back_to_landing_clicked", { from: "finale", login: login.toLowerCase(), self })} className="underline underline-offset-4 hover:text-[#e8dcc8]">
+        <BackToWrapped onClick={() => track("back_to_landing_clicked", { from: "finale", login: login.toLowerCase(), self })} className="underline underline-offset-4 hover:text-[#e8dcc8]">
           {tr("Back to Wrapped", "Voltar pro Wrapped")}
-        </Link>
+        </BackToWrapped>
       </div>
     </div>
   );

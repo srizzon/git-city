@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getWrapped, normalizeLogin, vsResult, VS_ROWS, type WrappedData } from "@/lib/wrapped";
 import VsShareStage from "@/components/wrapped/VsShareStage";
 import VsForm from "@/components/wrapped/VsForm";
+import BackToWrapped from "@/components/wrapped/BackToWrapped";
 import LangSwitch from "@/components/wrapped/LangSwitch";
 import { getWrappedLang } from "@/lib/wrapped-lang";
 
@@ -70,7 +71,7 @@ export default async function VsPage({ params }: Props) {
   return (
     <main className="min-h-screen bg-bg font-pixel uppercase text-warm">
       <header className="mx-auto max-w-6xl px-5 pt-8 sm:px-6">
-        <Link href="/wrapped" className="text-sm text-muted transition-colors hover:text-cream">&larr; {t.home}</Link>
+        <BackToWrapped className="text-sm text-muted transition-colors hover:text-cream">&larr; {t.home}</BackToWrapped>
       </header>
 
       <div className="mx-auto grid max-w-6xl gap-14 px-5 pt-10 sm:px-6 md:grid-cols-[minmax(0,1fr)_360px] md:gap-16 md:pt-14">
