@@ -21,6 +21,8 @@ export type WrappedEvent =
   | "lang_switched"
   | "home_card_clicked"
   | "not_found_viewed"
+  | "ranking_viewed"
+  | "ranking_row_clicked"
   // Player
   | "opened"
   | "story_failed"
