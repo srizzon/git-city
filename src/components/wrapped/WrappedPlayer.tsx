@@ -72,7 +72,11 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
 
   // Opening a Wrapped puts the dev's building in the city.
   useEffect(() => {
-    fetch(`/api/wrapped/${data.login}/building`, { method: "POST" })
+    fetch(`/api/wrapped/${data.login}/building`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ self: getMe() === data.login.toLowerCase() }),
+    })
       .then((r) => r.json())
       .then((j: { city?: WrappedCity | null }) => {
         if (j.city?.lot && !initialCity.lot) setCity((c) => ({ ...c, lot: j.city!.lot }));

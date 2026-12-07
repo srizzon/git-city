@@ -52,9 +52,15 @@ export async function ensureWrappedBuilding(login: string, visitorKey: string): 
 // ─── Opens (migration 195) ────────────────────────────────────
 // Both helpers tolerate the table being absent: the page works before 195 is applied.
 
-export async function recordWrappedOpen(login: string, year: number, avatarUrl: string | null, contributions: number): Promise<void> {
+/** `self`: the visitor opened the login they typed as their own (migration 198), which is what
+ * puts a dev in the ranking. */
+export async function recordWrappedOpen(login: string, year: number, avatarUrl: string | null, contributions: number, self: boolean): Promise<void> {
   const sb = getSupabaseAdmin();
-  let { error } = await sb.rpc("record_wrapped_open", { p_login: login, p_year: year, p_avatar: avatarUrl, p_contributions: contributions });
+  let { error } = await sb.rpc("record_wrapped_open", { p_login: login, p_year: year, p_avatar: avatarUrl, p_contributions: contributions, p_self: self });
+  // Before migration 198 only the four-argument version exists.
+  if (error && /Could not find|does not exist/i.test(error.message)) {
+    ({ error } = await sb.rpc("record_wrapped_open", { p_login: login, p_year: year, p_avatar: avatarUrl, p_contributions: contributions }));
+  }
   // Before migration 197 only the three-argument version exists.
   if (error && /Could not find|does not exist/i.test(error.message)) {
     ({ error } = await sb.rpc("record_wrapped_open", { p_login: login, p_year: year, p_avatar: avatarUrl }));
@@ -79,6 +85,7 @@ export const getWrappedRanking = unstable_cache(
       .from("wrapped_opens")
       .select("login, avatar_url, contributions")
       .eq("year", year)
+      .not("self_at", "is", null)
       .gt("contributions", 0)
       .order("contributions", { ascending: false })
       .order("first_at", { ascending: true })
@@ -98,13 +105,13 @@ export const getWrappedRanking = unstable_cache(
  * Null when they're not in it. */
 export async function getWrappedRank(login: string, year: number): Promise<{ rank: number; of: number; contributions: number; above: { login: string; contributions: number } | null } | null> {
   const sb = getSupabaseAdmin();
-  const { data } = await sb.from("wrapped_opens").select("contributions").eq("login", login.toLowerCase()).eq("year", year).maybeSingle();
+  const { data } = await sb.from("wrapped_opens").select("contributions").eq("login", login.toLowerCase()).eq("year", year).not("self_at", "is", null).maybeSingle();
   const mine = (data as { contributions: number | null } | null)?.contributions;
   if (!mine) return null;
   const [above, all, next] = await Promise.all([
-    sb.from("wrapped_opens").select("login", { count: "exact", head: true }).eq("year", year).gt("contributions", mine),
-    sb.from("wrapped_opens").select("login", { count: "exact", head: true }).eq("year", year).gt("contributions", 0),
-    sb.from("wrapped_opens").select("login, contributions").eq("year", year).gt("contributions", mine).order("contributions", { ascending: true }).limit(1).maybeSingle(),
+    sb.from("wrapped_opens").select("login", { count: "exact", head: true }).eq("year", year).not("self_at", "is", null).gt("contributions", mine),
+    sb.from("wrapped_opens").select("login", { count: "exact", head: true }).eq("year", year).not("self_at", "is", null).gt("contributions", 0),
+    sb.from("wrapped_opens").select("login, contributions").eq("year", year).not("self_at", "is", null).gt("contributions", mine).order("contributions", { ascending: true }).limit(1).maybeSingle(),
   ]);
   if (above.error || all.error) return null;
   return { rank: (above.count ?? 0) + 1, of: all.count ?? 0, contributions: mine, above: (next.data as { login: string; contributions: number } | null) ?? null };

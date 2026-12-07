@@ -14,11 +14,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     request.headers.get("x-real-ip") ??
     "unknown";
+  // Whether the visitor opened the login they typed as their own (the ranking counts only those).
+  const self = await request.json().then((b: { self?: unknown }) => b?.self === true).catch(() => false);
   const ok = await ensureWrappedBuilding(login, key);
   // Count the open for /wrapped's counter (cached data, no extra GitHub call).
   after(async () => {
     const data = await getWrapped(login).catch(() => null);
-    if (data) await recordWrappedOpen(data.login.toLowerCase(), data.year, data.avatarUrl, data.contributions);
+    if (data) await recordWrappedOpen(data.login.toLowerCase(), data.year, data.avatarUrl, data.contributions, self);
   });
   // The page shows the lot (Address card) even when the building was just created.
   const city = ok ? await getWrappedCity(login).catch(() => null) : null;
