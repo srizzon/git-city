@@ -31,9 +31,6 @@ export default function LiveWall({ lang, total, latest }: { lang: Lang; total: n
   useEffect(() => setMeState(getMe()), []);
   // A face tapped before the visitor unwrapped theirs: they unwrap first, then compare with it.
   const [target, setTarget] = useState<string | null>(null);
-  const [mine, setMine] = useState("");
-  const [bad, setBad] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
   const hrefFor = (login: string) => (!me ? `/wrapped/${login}` : me === login ? `/wrapped/${me}` : `/wrapped/vs/${me}/${login}`);
 
   // A dev who just opened theirs jumps to the front of the wall. The total stays the server's:
@@ -62,7 +59,11 @@ export default function LiveWall({ lang, total, latest }: { lang: Lang; total: n
         .lw-dot { animation: lw-pulse 1.4s steps(2, jump-none) infinite }
         @keyframes lw-pop { from { opacity: 0; transform: scale(.6) } to { opacity: 1; transform: none } }
         .lw-new { animation: lw-pop 300ms cubic-bezier(0.23,1,0.32,1) both }
-        @media (prefers-reduced-motion: reduce) { .lw-dot, .lw-new { animation: none } }
+        @keyframes lw-fade { from { opacity: 0 } }
+        .lw-fade { animation: lw-fade 200ms cubic-bezier(0.23,1,0.32,1) both }
+        @keyframes lw-in { from { opacity: 0; transform: scale(.96) } }
+        .lw-dialog { animation: lw-in 200ms cubic-bezier(0.23,1,0.32,1) both }
+        @media (prefers-reduced-motion: reduce) { .lw-dot, .lw-new, .lw-fade, .lw-dialog { animation: none } }
       `}</style>
       <div className="mx-auto max-w-6xl px-5 py-14 sm:px-6 md:py-20">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] md:items-center md:gap-16">
@@ -78,53 +79,9 @@ export default function LiveWall({ lang, total, latest }: { lang: Lang; total: n
                 <span className="text-lime">{fmt(count)}</span> {t(`devs already unwrapped their ${WRAPPED_YEAR}`, `devs já abriram o ${WRAPPED_YEAR} deles`)}
               </h2>
             )}
-            {target ? (
-              <form
-                className="mt-6 max-w-md"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const login = normalizeLogin(mine);
-                  if (!login) {
-                    track("search_invalid", { where: "live_wall", lang });
-                    return setBad(true);
-                  }
-                  track("livewall_compare_submitted", { login, other: target, lang });
-                  track("search_submitted", { where: "live_wall", login, lang });
-                  setMe(login);
-                  rememberMe(login);
-                  router.push(`/wrapped/${login}?vs=${target}`);
-                }}
-              >
-                <p className="text-base leading-relaxed text-cream normal-case sm:text-lg">
-                  {t(`To compare with @${target}, unwrap yours first.`, `Pra comparar com @${target}, abra o seu primeiro.`)}
-                </p>
-                <div className="mt-4 flex gap-2">
-                  <input
-                    ref={input}
-                    value={mine}
-                    onChange={(e) => {
-                      setMine(e.target.value);
-                      setBad(false);
-                    }}
-                    placeholder={t("@your-github", "@seu-github")}
-                    aria-label={t("Your GitHub username", "Seu usuário do GitHub")}
-                    aria-invalid={bad}
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    className="min-w-0 flex-1 border-[3px] border-lime bg-bg-raised px-4 py-3 text-base text-cream normal-case placeholder:text-dim focus:outline-none"
-                  />
-                  <button type="submit" className="shrink-0 bg-lime px-4 text-sm text-bg transition-[background-color,transform] duration-150 ease-out hover:bg-cream active:scale-[0.97]">
-                    {t("Unwrap mine", "Abrir o meu")}
-                  </button>
-                </div>
-                {bad && <p className="mt-2 text-xs text-red-400 normal-case">{t("That isn't a GitHub username.", "Isso não é um usuário do GitHub.")}</p>}
-              </form>
-            ) : (
-              <p className="mt-6 max-w-sm text-base leading-relaxed text-warm normal-case sm:text-lg">
-                {t("Tap a face to put your year next to theirs.", "Toque num rosto pra comparar seu ano com o da pessoa.")}
-              </p>
-            )}
+            <p className="mt-6 max-w-sm text-base leading-relaxed text-warm normal-case sm:text-lg">
+              {t("Tap a face to put your year next to theirs.", "Toque num rosto pra comparar seu ano com o da pessoa.")}
+            </p>
           </div>
           <div className="grid grid-cols-8 gap-1 sm:grid-cols-10">
             {faces.map((f) => {
@@ -139,7 +96,6 @@ export default function LiveWall({ lang, total, latest }: { lang: Lang; total: n
                     if (me) return;
                     e.preventDefault();
                     setTarget(f.login);
-                    requestAnimationFrame(() => input.current?.focus());
                   }}
                   title={me && me !== f.login ? t(`Compare with @${f.login}`, `Comparar com @${f.login}`) : `@${f.login}`}
                   className={`relative block aspect-square ${isNew ? "lw-new" : ""}`}
@@ -154,6 +110,97 @@ export default function LiveWall({ lang, total, latest }: { lang: Lang; total: n
           </div>
         </div>
       </div>
+      {target && (
+        <CompareDialog
+          lang={lang}
+          target={target}
+          onClose={() => setTarget(null)}
+          onSubmit={(login) => {
+            track("livewall_compare_submitted", { login, other: target, lang });
+            track("search_submitted", { where: "live_wall", login, lang });
+            setMe(login);
+            rememberMe(login);
+            router.push(`/wrapped/${login}?vs=${target}`);
+          }}
+        />
+      )}
     </section>
+  );
+}
+
+/** A face tapped before the visitor unwrapped theirs: ask for their login, or just open that dev's. */
+function CompareDialog({ lang, target, onClose, onSubmit }: { lang: Lang; target: string; onClose: () => void; onSubmit: (login: string) => void }) {
+  const t = (en: string, pt: string) => (lang === "pt" ? pt : en);
+  const [mine, setMine] = useState("");
+  const [bad, setBad] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    input.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [onClose]);
+
+  return (
+    <div className="lw-fade fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-5" onClick={onClose}>
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-label={t(`Compare with @${target}`, `Comparar com @${target}`)}
+        className="lw-dialog relative w-full max-w-md border-[3px] border-border bg-bg-raised p-6 sm:p-8"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          const login = normalizeLogin(mine);
+          if (!login) {
+            track("search_invalid", { where: "live_wall", lang });
+            return setBad(true);
+          }
+          onSubmit(login);
+        }}
+      >
+        <button type="button" onClick={onClose} aria-label={t("Close", "Fechar")} className="absolute right-2 top-2 flex h-10 w-10 items-center justify-center text-sm text-dim transition-colors duration-150 hover:text-cream">
+          X
+        </button>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={avatarOf(target)} alt="" className="h-16 w-16 bg-bg object-cover" />
+        <h3 className="mt-5 text-2xl leading-tight text-cream">
+          {t("You vs", "Você vs")} <span className="text-lime normal-case">@{target}</span>
+        </h3>
+        <p className="mt-3 text-sm leading-relaxed text-warm normal-case">
+          {t("Type your GitHub to compare both years.", "Digite seu GitHub pra comparar os dois anos.")}
+        </p>
+        <div className="mt-5 flex gap-2">
+          <input
+            ref={input}
+            value={mine}
+            onChange={(e) => {
+              setMine(e.target.value);
+              setBad(false);
+            }}
+            placeholder={t("@your-github", "@seu-github")}
+            aria-label={t("Your GitHub username", "Seu usuário do GitHub")}
+            aria-invalid={bad}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            className="min-w-0 flex-1 border-[3px] border-border bg-bg px-4 py-3 text-base text-cream normal-case placeholder:text-dim focus:border-lime focus:outline-none"
+          />
+          <button type="submit" className="shrink-0 bg-lime px-4 text-sm text-bg transition-[background-color,transform] duration-150 ease-out hover:bg-cream active:scale-[0.97]">
+            {t("Compare", "Comparar")}
+          </button>
+        </div>
+        {bad && <p className="mt-2 text-xs text-red-400 normal-case">{t("That isn't a GitHub username.", "Isso não é um usuário do GitHub.")}</p>}
+        <a href={`/wrapped/${target}`} className="mt-6 inline-block text-xs text-dim underline-offset-4 transition-colors duration-150 hover:text-cream hover:underline">
+          {t(`Just see @${target}'s ${WRAPPED_YEAR}`, `Só ver o ${WRAPPED_YEAR} de @${target}`)}
+        </a>
+      </form>
+    </div>
   );
 }
