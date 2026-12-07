@@ -6,8 +6,8 @@ import { plural } from "./helpers-a";
 
 // #5 Total (approved 2026-12-02): Spotify's minutes reveal in Git City words. A small word over a huge
 // number, the number speeding up through tiers (git init → touch grass, cut from Git City's real 2026
-// spread: p25 43, median 211, p75 844; from 2k, a title every few thousand (Sam's cuts, 2026-12-07:
-// 2k, 4k, 5k, 6k, 10k, 12k) so the top tenth doesn't all read "10x dev"; p99.9 40,433 is the bot) and
+// spread, rounded (Sam, 2026-12-07): p25 ~50, median ~200, p75 ~1k, then 2k, 4k, 5k, 6k, 10k, 12k so the
+// top tenth doesn't all read "10x dev", and 40k (about the top 0.1%) is the bot; everyone gets "git init") and
 // landing with a slam: it overshoots, the screen flashes the tier colour, squares burst. Under it, the
 // keyboard from the hook's joke types by itself, as busy as the dev's year; on the slam Enter pops.
 
@@ -21,16 +21,16 @@ const mix = (a: string, b: string, k: number) => {
 
 export const tiers = () => [
   { n: 0, word: "git init", color: CREAM },
-  { n: 43, word: tr("It compiles", "Compilou"), color: mix(CREAM, LIME, 0.35) },
-  { n: 211, word: tr("Shipped", "Foi pra prod"), color: LV[3] },
-  { n: 844, word: tr("Cracked", "Brabo"), color: mix(LV[3], LIME, 0.5) },
+  { n: 50, word: tr("It compiles", "Compilou"), color: mix(CREAM, LIME, 0.35) },
+  { n: 200, word: tr("Shipped", "Foi pra prod"), color: LV[3] },
+  { n: 1000, word: tr("Cracked", "Brabo"), color: mix(LV[3], LIME, 0.5) },
   { n: 2000, word: tr("10x dev", "Dev 10x"), color: LIME },
   { n: 4000, word: tr("Never logs off", "Mora no terminal"), color: LIME },
   { n: 5000, word: tr("Commit machine", "Máquina de commit"), color: LIME },
   { n: 6000, word: tr("No weekends", "Sem fim de semana"), color: LIME },
   { n: 10000, word: tr("Touch grass", "Vai tocar grama"), color: LIME },
   { n: 12000, word: tr("No sunlight", "Não vê o sol"), color: LIME },
-  { n: 40433, word: tr("Is this a bot?", "É bot?"), color: LIME },
+  { n: 40000, word: tr("Is this a bot?", "É bot?"), color: LIME },
 ];
 
 const fitBold = (str: string, sizes: number[]) => sizes.find((z) => wpx(textEl(str, z, 0, CREAM, { spacing: 1, font: "bold" })) <= MAXW) ?? sizes[sizes.length - 1];
@@ -117,7 +117,7 @@ export const totalKeyboard: StoryDef = {
   id: "total",
   when: (v) => v.total > 0,
   // A small year isn't something to post (rule 4 in index-c.ts).
-  shareIf: (v) => v.total >= 211,
+  shareIf: (v) => v.total >= 200, // from "Shipped" up
   make({ v }) {
     const C = counter(v, TOP + 8); // the ladder word (24 at most) tops out at TOP
     const amb = ambient(61);
