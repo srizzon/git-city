@@ -41,13 +41,17 @@ export default function HeroRanking({ lang, rows, total }: { lang: Lang; rows: R
         <p className="text-sm text-lime">Git City Wrapped {WRAPPED_YEAR}</p>
         <h1 className="mt-5 -ml-[0.07em] text-[34px] leading-[0.95] text-cream sm:text-5xl lg:-ml-[0.085em] lg:text-6xl">
           {mine ? (
-            <>
-              {t("You're ", "Você está em ")}
-              <span className="whitespace-nowrap">
-                <span className="text-lime">#{fmt(mine.rank)}</span>
-                {t(` of ${fmt(mine.of)}`, ` de ${fmt(mine.of)}`)}
-              </span>
-            </>
+            above ? (
+              // The chase, not the standing: how far the next dev up is, with their name on its own line.
+              <>
+                {t(`You're ${fmt(above.contributions - mine.contributions + 1)} contributions behind`, `Faltam ${fmt(above.contributions - mine.contributions + 1)} contribuições pra passar`)}
+                <span className="block whitespace-nowrap" style={{ fontSize: `min(1em, calc(100cqw / ${(above.login.length + 1) * 0.7}))` }}>
+                  <span className="text-lime normal-case">@{above.login}</span>
+                </span>
+              </>
+            ) : (
+              t("You coded more than everyone here", "Você codou mais que todo mundo aqui")
+            )
           ) : rival ? (
             <>
               {t("Did you code more than ", "Você codou mais que ")}
@@ -63,9 +67,7 @@ export default function HeroRanking({ lang, rows, total }: { lang: Lang; rows: R
         </h1>
         <p className="mt-6 max-w-sm text-base leading-relaxed text-warm normal-case sm:text-lg">
           {mine
-            ? above
-              ? t(`${fmt(above.contributions - mine.contributions + 1)} more contributions to pass @${above.login}.`, `Faltam ${fmt(above.contributions - mine.contributions + 1)} contribuições pra passar @${above.login}.`)
-              : t("Nobody coded more than you this year.", "Ninguém codou mais que você este ano.")
+            ? t(`You're #${fmt(mine.rank)} of ${fmt(mine.of)} devs in the ${WRAPPED_YEAR} ranking.`, `Você está em #${fmt(mine.rank)} de ${fmt(mine.of)} devs no ranking de ${WRAPPED_YEAR}.`)
             : t(`${fmt(total)} devs ranked by contributions. Type yours to find your place.`, `${fmt(total)} devs por contribuições. Digite o seu pra achar seu lugar.`)}
         </p>
       </div>
