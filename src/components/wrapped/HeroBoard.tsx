@@ -13,7 +13,7 @@ import { HERO_RIVAL, type HeroRow } from "@/lib/wrapped-famous-shared";
 type Lang = "en" | "pt";
 const SHOWN = 7;
 
-function YouRow({ lang }: { lang: Lang }) {
+export function YouRow({ lang }: { lang: Lang }) {
   const t = (en: string, pt: string) => (lang === "pt" ? pt : en);
   const router = useRouter();
   const [value, setValue] = useState("");
