@@ -84,7 +84,7 @@ export default function HeroBoard({ lang, rows }: { lang: Lang; rows: HeroRow[] 
       `}</style>
       <div className="min-w-0 md:self-center">
         <p className="text-sm text-lime">Git City Wrapped {WRAPPED_YEAR}</p>
-        <h1 className="mt-5 text-[40px] leading-[0.95] text-cream sm:text-6xl lg:text-7xl">
+        <h1 className="mt-5 text-[34px] leading-[0.95] text-cream sm:text-5xl lg:text-6xl">
           {rival ? (
             <>
               {t("Did you code more than ", "Você codou mais que ")}
