@@ -16,6 +16,7 @@ import Finale from "./Finale";
 import FounderNote from "./FounderNote";
 import { challenge, templates } from "./px/end-cards";
 import { useWrappedViewer } from "./useWrappedLive";
+import { LoadingMark } from "./WrappedLoading";
 import { arrival, rememberLang, track } from "@/lib/wrapped-track";
 import { getMe } from "@/lib/wrapped-me";
 import "./px/wpx.css";
@@ -512,23 +513,11 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
   );
 }
 
-/** While the year loads: the squares of a year light up one by one. */
+/** While the year loads: the same screen as the route's loading, so the hand-off doesn't jump. */
 function Loading() {
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-6">
-      {/* The Git City mark, as on the app icon: GIT in cream over CITY in lime. */}
-      <div className="mb-4 flex flex-col items-center gap-2 font-bold leading-none" style={{ fontSize: 24, letterSpacing: 6, paddingLeft: 6 }}>
-        <span className="text-[#e8dcc8]">Git</span>
-        <span className="text-[#c8e64a]">City</span>
-      </div>
-      <div className="grid gap-[3px]" style={{ gridTemplateColumns: "repeat(13, 10px)" }}>
-        {Array.from({ length: 91 }, (_, j) => (
-          <i key={j} className="wpx-load block h-[10px] w-[10px]" style={{ animationDelay: `${(j % 13) * 0.09 + Math.floor(j / 13) * 0.03}s` }} />
-        ))}
-      </div>
-      <p className="text-[12px] text-[#8c8c9c]" style={{ letterSpacing: 2 }}>
-        {tr("Unwrapping your year...", "Abrindo seu ano...")}
-      </p>
+    <div className="absolute inset-0 flex items-center justify-center">
+      <LoadingMark label={tr("Unwrapping your year…", "Abrindo seu ano…")} />
     </div>
   );
 }

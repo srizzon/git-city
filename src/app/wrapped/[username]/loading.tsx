@@ -1,10 +1,7 @@
 import { getWrappedLang } from "@/lib/wrapped-lang";
+import WrappedLoading from "@/components/wrapped/WrappedLoading";
 
 export default async function Loading() {
   const pt = (await getWrappedLang()) === "pt";
-  return (
-    <main className="flex min-h-[100dvh] items-center justify-center bg-bg font-pixel uppercase">
-      <p className="animate-pulse text-sm text-muted">{pt ? "Abrindo seu ano…" : "Unwrapping your year…"}</p>
-    </main>
-  );
+  return <WrappedLoading label={pt ? "Abrindo seu ano…" : "Unwrapping your year…"} />;
 }
