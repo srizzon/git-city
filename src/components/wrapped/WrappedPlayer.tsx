@@ -26,8 +26,6 @@ import "./px/wpx.css";
 const HOLD_MS = 220;
 /** Every story id in play order, so a story knows its chapter's track. */
 const ORDER = ALL_STORIES.map((s) => s.id);
-/** The stories whose sound follows the spotting sheet (2026-12-07); the others stay silent until redone. */
-const SOUNDED = new Set(["volume-hook", "total", "visitors", "level"]);
 const SWIPE = 40;
 /** The longest wait for the story extras before playing without them. */
 const EXTRAS_WAIT_MS = 25_000;
@@ -149,6 +147,11 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
   // When the current page's animation is over (seconds on its clock).
   const settleAt = useRef(0);
 
+  // The share sheet sits over the music: it steps back, like Spotify's.
+  useEffect(() => {
+    music.current?.shade(!!storyCards);
+  }, [storyCards]);
+
   // Each page plays its chapter's track, unmuffled after the stories.
   useEffect(() => {
     if (!ready) return;
@@ -205,8 +208,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
     } catch (err) {
       console.error("wrapped story failed", story.id, err);
     }
-    // Only the stories redone to the spotting sheet make sound yet; the rest play the music alone.
-    const cues = SOUNDED.has(story.id) ? (m?.cues ?? []) : [];
+    const cues = m?.cues ?? [];
     // The music opens on every story but the ones that open it themselves (a hook's reveal).
     if (!cues.some((c) => c.sfx === "open")) music.current?.muffle(false);
     let raf = 0;
@@ -373,7 +375,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
             {ready && (i >= PICK || storyCards) && <div className="absolute inset-0 z-20 bg-[#0d0d0f]" />}
             <div className="absolute left-0 z-20" style={{ top: dy, width: W, height: H, pointerEvents: ready && (i >= PICK || storyCards) ? "auto" : "none" }}>
               {ready && img && storyCards && <CardPicker v={vShare} img={img} dy={dy} list={storyCards} onBack={() => setStoryCards(null)} />}
-              {ready && i === LETTER && !storyCards && <FounderNote login={data.login} year={v.year} devs={devs} onNext={() => go(LETTER + 1)} />}
+              {ready && i === LETTER && !storyCards && <FounderNote login={data.login} year={v.year} devs={devs} onNext={() => go(LETTER + 1)} sfx={(c) => music.current?.cue(c)} />}
               {ready && i === END && !storyCards && <Finale login={data.login} year={v.year} cover={cover} onReplay={() => go(0)} onShare={allCards.length ? () => setStoryCards(allCards) : undefined} />}
             </div>
             {/* The same chrome on every page, like Spotify's. Header: back to the previous page on the left,

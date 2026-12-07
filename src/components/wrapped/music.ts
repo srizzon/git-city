@@ -14,11 +14,17 @@ const FADE = 0.8;
 /** The music sits under the effects: they carry the moments. */
 const LEVEL = 0.45;
 /** Foley, recorded: things a synth can't fake. */
-export const SFX = ["boot", "scatter", "dive", "lock", "typing", "slam", "gameover", "win", "stars", "punch", "pen", "static", "enter", "knock-a", "knock-b", "creak", "faces", "elevator", "ding"] as const;
+export const SFX = [
+  "static", "enter", "slam", "knock-a", "knock-b", "creak", "faces", "elevator", "ding",
+  "plunge", "latch", "rewind", "tapestop", "typing", "grow", "ping", "drawer", "stone", "switch", "server", "chatter", "relay",
+  "sticker", "coins", "punch", "correct", "buzzer", "cardin", "flip", "shimmer", "clocktick", "clockbell",
+  "amb-garage", "amb-office", "amb-night", "amb-dawn", "amb-evening", "chomp", "win", "gameover", "sonar", "needle", "stamp",
+  "crumble", "packet", "steps", "doorbell", "flood", "cheer", "vhs", "click", "shuffle", "cardflip", "impact", "pen",
+] as const;
 export type Sample = (typeof SFX)[number];
 /** Everything a cue can play: a sample, a tuned synth sound, or `hit`, the layered reveal
  * (the sample in `layer`, a low sub and a chime in the key, the music ducked under it). */
-export type Sfx = Sample | Synth | "hit" | "muffle" | "open";
+export type Sfx = Sample | Synth | "hit" | "muffle" | "open" | "dim";
 /** Each chapter's key (detected from the track), as the MIDI note the tuned sounds start from. */
 const TONIC: Record<Track, number> = { boot: 72, numbers: 67, city: 69, letter: 76 };
 
@@ -164,6 +170,7 @@ export class Music {
     const ctx = this.ctx, bus = this.bus;
     if (!ctx || !bus) return;
     if (c.sfx === "muffle" || c.sfx === "open") return this.muffle(c.sfx === "muffle", c.dur);
+    if (c.sfx === "dim") return this.dim(c.gain ?? 0.5, c.dur ?? 1);
     if (!this.on) return;
     const at = ctx.currentTime + 0.005, gain = c.gain ?? 1;
     const tonic = TONIC[this.current ?? this.want];
@@ -219,6 +226,26 @@ export class Music {
   }
 
   /** The music dips under a big moment and comes back. */
+  /** The music steps back to `level` for `hold` seconds (a long effect, like a rewind, leads). */
+  private dim(level: number, hold: number) {
+    if (!this.ctx || !this.music) return;
+    const now = this.ctx.currentTime, m = this.music.gain;
+    m.cancelScheduledValues(now);
+    m.setValueAtTime(m.value, now);
+    m.linearRampToValueAtTime(level, now + 0.25);
+    m.setValueAtTime(level, now + hold);
+    m.linearRampToValueAtTime(1, now + hold + 0.5);
+  }
+
+  /** The share sheet is open: the music sits low under it, like Spotify's. */
+  shade(on: boolean) {
+    if (!this.ctx || !this.music) return;
+    const now = this.ctx.currentTime, m = this.music.gain;
+    m.cancelScheduledValues(now);
+    m.setValueAtTime(m.value, now);
+    m.linearRampToValueAtTime(on ? 0.35 : 1, now + 0.4);
+  }
+
   private duck(len: number) {
     if (!this.ctx || !this.music) return;
     const now = this.ctx.currentTime, m = this.music.gain;

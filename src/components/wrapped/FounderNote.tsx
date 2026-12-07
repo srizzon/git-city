@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { tr } from "./px/core";
 import type { Cue } from "./music";
-import { chime, text, ticks } from "./px/sound";
 
 // After the stories, before the cards: a short letter from the founder. Thanks, how many devs the
 // city has (the only highlight, counting up inside the sentence), and in December, with 100k in
@@ -16,17 +15,8 @@ const DONE = 5.2;
 // Sam's signature, one stroke path in its own box, drawn in the order it was written.
 const SIG = { d: "M6 34 C 14 26, 22 12, 26 4 C 22 6, 16 12, 18 18 C 20 24, 28 26, 24 32 C 20 38, 10 36, 8 32 C 16 30, 22 24, 28 26 C 32 28, 34 24, 38 22 C 40 28, 44 28, 46 22 C 48 28, 52 28, 54 22 C 56 28, 60 28, 62 24 C 66 18, 70 4, 72 6 C 74 10, 70 28, 76 28 C 90 28, 100 22, 104 20", vb: "0 0 110 40" };
 
-// Its sounds, on the same clock as its fades: each paragraph lands softly, the count ticks up
-// (same ease as the number), the push lands with a chime, the pen signs.
-const out3c = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
-const cuesFor = (devs: number): Cue[] => [
-  text(0.3, 0),
-  text(0.9, 2, 0.7),
-  ...ticks(0.9, 2.5, (t) => Math.round(devs * out3c((t - 0.9) / 1.6)), 0.4),
-  chime(2.6, 2, 0.7),
-  text(3.0, 4, 0.7),
-  { at: 3.6, sfx: "pen", gain: 0.9, duck: true },
-];
+// Its one sound: the pen on paper while the signature draws itself.
+const CUES: Cue[] = [{ at: 3.6, sfx: "pen", gain: 0.9, len: 1.4 }];
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const out3 = (x: number) => 1 - Math.pow(1 - clamp(x), 3);
@@ -43,7 +33,6 @@ export default function FounderNote({ login, year, devs, onNext, sfx }: { login:
   useEffect(() => {
     t0.current = performance.now();
     let raf = 0, last = -0.001;
-    const CUES = cuesFor(devs);
     const frame = () => {
       const s = (performance.now() - t0.current) / 1000;
       // A tap that finishes the letter jumps the clock: the cues it jumps over stay quiet.
