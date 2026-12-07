@@ -120,7 +120,7 @@ export default function LiveWall({ lang, total, latest }: { lang: Lang; total: n
             track("search_submitted", { where: "live_wall", login, lang });
             setMe(login);
             rememberMe(login);
-            router.push(`/wrapped/${login}?vs=${target}`);
+            router.push(login === target ? `/wrapped/${login}` : `/wrapped/vs/${login}/${target}`);
           }}
         />
       )}
@@ -133,6 +133,7 @@ function CompareDialog({ lang, target, onClose, onSubmit }: { lang: Lang; target
   const t = (en: string, pt: string) => (lang === "pt" ? pt : en);
   const [mine, setMine] = useState("");
   const [bad, setBad] = useState(false);
+  const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -162,6 +163,7 @@ function CompareDialog({ lang, target, onClose, onSubmit }: { lang: Lang; target
             track("search_invalid", { where: "live_wall", lang });
             return setBad(true);
           }
+          setBusy(true);
           onSubmit(login);
         }}
       >
@@ -174,7 +176,7 @@ function CompareDialog({ lang, target, onClose, onSubmit }: { lang: Lang; target
           {t("You vs", "Você vs")} <span className="text-lime normal-case">@{target}</span>
         </h3>
         <p className="mt-3 text-sm leading-relaxed text-warm normal-case">
-          {t("Type your GitHub to compare both years.", "Digite seu GitHub pra comparar os dois anos.")}
+          {t("Your GitHub username. Works even if you never opened yours.", "Seu usuário do GitHub. Funciona mesmo se você nunca abriu o seu.")}
         </p>
         <div className="mt-5 flex gap-2">
           <input
@@ -187,15 +189,17 @@ function CompareDialog({ lang, target, onClose, onSubmit }: { lang: Lang; target
             placeholder={t("@your-github", "@seu-github")}
             aria-label={t("Your GitHub username", "Seu usuário do GitHub")}
             aria-invalid={bad}
+            disabled={busy}
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            className="min-w-0 flex-1 border-[3px] border-border bg-bg px-4 py-3 text-base text-cream normal-case placeholder:text-dim focus:border-lime focus:outline-none"
+            className="min-w-0 flex-1 border-[3px] border-border bg-bg disabled:opacity-60 px-4 py-3 text-base text-cream normal-case placeholder:text-dim focus:border-lime focus:outline-none"
           />
-          <button type="submit" className="shrink-0 bg-lime px-4 text-sm text-bg transition-[background-color,transform] duration-150 ease-out hover:bg-cream active:scale-[0.97]">
-            {t("Compare", "Comparar")}
+          <button type="submit" disabled={busy} className="shrink-0 bg-lime px-4 text-sm text-bg transition-[background-color,transform] duration-150 ease-out hover:bg-cream active:scale-[0.97] disabled:bg-cream">
+            {busy ? t("Loading…", "Carregando…") : t("Compare", "Comparar")}
           </button>
         </div>
+        {busy && <p className="mt-3 text-xs text-dim normal-case">{t("Fetching both years from GitHub…", "Buscando os dois anos no GitHub…")}</p>}
         {bad && <p className="mt-2 text-xs text-red-400 normal-case">{t("That isn't a GitHub username.", "Isso não é um usuário do GitHub.")}</p>}
         <a href={`/wrapped/${target}`} className="mt-6 inline-block text-xs text-dim underline-offset-4 transition-colors duration-150 hover:text-cream hover:underline">
           {t(`Just see @${target}'s ${WRAPPED_YEAR}`, `Só ver o ${WRAPPED_YEAR} de @${target}`)}
