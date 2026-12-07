@@ -1,6 +1,5 @@
 import { BORDER, CREAM, LIME, LV, MUTED, PX, W, clamp, easeIO, fmt, imageEl, label, outBack, outCubic, rnd, setSeed, tr, type El, type G } from "../core";
 import { ambient } from "../scene";
-import { into } from "../sound";
 import type { StoryDef } from "../story";
 import type { Proof } from "../view";
 import { faceSrc, fitLabel } from "./helpers-a";
@@ -82,9 +81,6 @@ function queue(proof: Proof): StoryDef["make"] {
     const sx = mine.x, sy = mine.y;
     return {
       end: DROP + 0.6,
-      // The faces fill in over the music; your face falls with a whoosh into its slot and latches
-      // (outBack over 0.35 s first reaches it 5/12 of the way in).
-      cues: [into(DROP + 0.35 * (5 / 12), "plunge", 0.8), { at: DROP + 0.35 * (5 / 12), sfx: "latch", gain: 0.9 }],
       draw(g, t) {
         const S = PX.S;
         for (const q of tiles) {
@@ -159,8 +155,6 @@ function map(proof: Proof): StoryDef["make"] {
     const amb = ambient(23);
     return {
       end: ZOOM1 + 0.6,
-      // The lots light over the music; the camera dives with a whoosh and your face latches into your lot.
-      cues: [into(ZOOM1, "plunge", 0.9), { at: ZOOM1, sfx: "latch", gain: 0.9 }],
       draw(g, t) {
         const S = PX.S;
         const z = easeIO(clamp((t - ZOOM0) / (ZOOM1 - ZOOM0)));

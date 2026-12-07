@@ -1,5 +1,4 @@
 import { BG, BORDER, CREAM, LIME, LV, MUTED, PX, TEXT_EDGE, W, clamp, fitSize, fmt, label, outBack, outCubic, place, textEl, tr, wpx, type El, type G } from "../core";
-import type { Cue } from "../../music";
 import type { StoryDef } from "../story";
 import { dayLabel, type View } from "../view";
 
@@ -110,21 +109,8 @@ export const streakSnake: StoryDef = {
       return { x: bx + (r % 2 ? COLS - 1 - c : c) * C, y: by + r * C, dir: r % 2 ? -1 : 1 };
     };
     const over = place(textEl("GAME OVER", 16, 0, CREAM, { font: "bold" }), { cx: W / 2, cy: by + (ROWS * C) / 2 });
-    // An 8-bit chomp per cell the snake eats, climbing, the first ten only (the run goes on under the music).
-    const eats: Cue[] = [];
-    let lastK = 0, lastAt = -1;
-    for (let t = T0; t <= END; t += 1 / 120) {
-      const k = Math.max(0, Math.round((countAt(R.N, t) / R.N) * L) - 1);
-      if (k !== lastK && t - lastAt >= 0.05) {
-        if (eats.length < 10) eats.push({ at: t, sfx: "chomp", gain: 0.6, rate: 1 + eats.length * 0.04 });
-        lastAt = t;
-      }
-      lastK = k;
-    }
     return {
       end: END + 1,
-      // It eats day by day; a broken streak ends in GAME OVER, a running one in the level-clear jingle.
-      cues: [...eats, R.running ? { at: END, sfx: "win", duck: true } : { at: END, sfx: "gameover", duck: true }],
       draw(g, t) {
         tx.draw(g, t);
         rect(g, bx - 4, by - 4, COLS * C + 8, ROWS * C + 8, BORDER);

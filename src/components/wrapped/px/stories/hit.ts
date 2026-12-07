@@ -1,6 +1,5 @@
 import { TOP, CREAM, LIME, PX, TEXT_EDGE, W, clamp, cutTo, fitSize, fmt, label, outBack, place, textEl, tr, wpx, type El, type G } from "../core";
 import { ambient } from "../scene";
-import { bed } from "../sound";
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { remoteFace } from "./helpers-c";
@@ -134,8 +133,6 @@ export const hit: StoryDef = {
     const T = B0 + rows.length * BSTEP + 0.2, DUR = 1.2, LAND = T + DUR;
     return {
       end: LAND + 0.6,
-      // A sticker slapped on per badge, a coin counter under the stars counting, a punch on the landing.
-      cues: [...bs.map((_, i) => ({ at: B0 + i * BSTEP + 0.05, sfx: "sticker" as const, gain: 0.7, rate: 1 + i * 0.05 })), bed(T, "coins", DUR, 0.6), { at: LAND, sfx: "punch", gain: 0.9 }],
       draw(g, t) {
         amb(g, t, -8);
         fade(g, head, (t - 0.1) / 0.3);

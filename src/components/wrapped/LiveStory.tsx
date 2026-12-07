@@ -76,7 +76,7 @@ export default function LiveStory({ examples, lang, width: maxWidth = 324 }: { e
     const now = () => (performance.now() - t0) / 1000;
     let m: Motion | null = null;
     try {
-      m = story.make({ v, img, host: host.current, now, openShare: () => {}, saveSummary: () => {}, sound: () => {} });
+      m = story.make({ v, img, host: host.current, now, openShare: () => {}, saveSummary: () => {} });
     } catch (err) {
       console.error("wrapped live story failed", story.id, err);
     }

@@ -72,7 +72,7 @@ const hash = (s: string) => {
 export const languageGuess: StoryDef = {
   id: "language-guess",
   when: (v) => v.langs.length > 0,
-  make({ v, host, now, sound }) {
+  make({ v, host, now }) {
     const answer = v.langs[0].name;
     const hl = fitLines(tr("What did you write the most?", "O que você mais escreveu?"), MAXW, [[24, 2], [20, 3]], "bold");
     const sl = fitLines(tr("Prompts don't count.", "Prompt não conta."), MAXW, [[16, 1], [12, 2]]);
@@ -83,7 +83,6 @@ export const languageGuess: StoryDef = {
     const subTop = top + headH + 16;
     const subs = sl.lines.map((l, i) => label(l, sl.size, CREAM, { top: subTop + i * (sl.size + 10) }));
     const optsTop = subTop + 16 + 36;
-    const H0 = 0.15, S0 = 0.9, OPTS0 = 0.5;
     // After the pick: a dry line where the sub was.
     const rightL = label(tr("Called it.", "Acertou."), 16, LIME, { top: optsTop + OPTS_H + 36 });
     const wrongL = label(tr("Nope. Your commits disagree.", "Errou. Seus commits discordam."), 12, CREAM, { top: optsTop + OPTS_H + 38 });
@@ -120,8 +119,6 @@ export const languageGuess: StoryDef = {
         picked = i;
         at = now();
         const right = opts[i] === answer;
-        // Right: a game-show ding; wrong: the buzzer. The only sound the dev triggers.
-        sound({ at: 0, sfx: right ? "correct" : "buzzer", gain: 0.8 });
         b.classList.add(right ? "right" : "wrong");
         setTimeout(() => buttons.forEach((x, j) => (opts[j] === answer ? x.classList.add("right") : j !== i && x.classList.add("fade"))), right ? 0 : 500);
       };
@@ -140,14 +137,11 @@ export const languageGuess: StoryDef = {
       get end() {
         return at === null ? 60 : at + 1.6;
       },
-      // The music goes behind a wall while the question hangs (the card opens it); the answer's
-      // ding or buzzer is the dev's own.
-      cues: [{ at: 0, sfx: "muffle", dur: 0.6 }],
       draw(g, t) {
         amb(g, t, -8);
-        heads.forEach((e) => fade(g, e, (t - H0) / 0.3));
-        subs.forEach((e) => fade(g, e, (t - S0) / 0.3));
-        if (t > OPTS0 && box.style.opacity === "0") box.style.opacity = "1";
+        heads.forEach((e) => fade(g, e, (t - 0.15) / 0.3));
+        subs.forEach((e) => fade(g, e, (t - 0.9) / 0.3));
+        if (t > 0.5 && box.style.opacity === "0") box.style.opacity = "1";
         if (at !== null && picked !== null) {
           const a = t - at;
           if (opts[picked] === answer) scaled(g, W / 2, rightL.box.y / PX.S + 8, 1 + 0.3 * (1 - outBack(clamp(a / 0.35))), () => fade(g, rightL, a * 6));
@@ -193,9 +187,7 @@ export const languageCard: StoryDef = {
     const back = place(textEl("git city", 16, 0, LIME, { font: "bold" }), { cx: W / 2, cy: CY + CH / 2 - 8 });
     const back2 = place(textEl("wrapped " + v.year, 12, 0, MUTED), { cx: W / 2, cy: CY + CH / 2 + 16 });
     const amb = ambient(132);
-    const IN = 0.2, FLIP = 1.1, FD = 0.5, SHARE_IN = 0.5;
-    // The flip is done (the front square to the screen) at FLIP + FD: that's the landing.
-    const FACE_UP = FLIP + FD;
+    const IN = 0.2, FLIP = 1.1, FD = 0.5;
     const drawFace = (g: G, front: boolean) => {
       rect(g, CX, CY, CW, CH, RAISED);
       rect(g, CX, CY, CW, 2, front ? col : BORDER);
@@ -223,8 +215,6 @@ export const languageCard: StoryDef = {
     };
     return {
       end: FLIP + FD + 1.4,
-      // The card whooshes in face down, snaps over, and shimmers as its colour shows.
-      cues: [{ at: IN, sfx: "cardin", gain: 0.7 }, { at: FLIP, sfx: "flip", gain: 0.9 }, { at: FACE_UP, sfx: "open", dur: 0.3 }, { at: FACE_UP, sfx: "shimmer", gain: 0.6 }],
       draw(g, t) {
         amb(g, t, -8);
         fade(g, headL, (t - FLIP - FD) / 0.3);
@@ -255,7 +245,7 @@ export const languageCard: StoryDef = {
           for (let i = 0; i < 6; i++) rect(g, x + i * 4, CY + i * (CH / 6), 24, CH / 6, "#ffffff");
           g.restore();
         }
-        shares.forEach((e) => fade(g, e, (t - FLIP - FD - SHARE_IN) / 0.3));
+        shares.forEach((e) => fade(g, e, (t - FLIP - FD - 0.5) / 0.3));
       },
     };
   },

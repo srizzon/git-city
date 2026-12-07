@@ -88,12 +88,9 @@ export const volumeHook: StoryDef = {
   make({ v }) {
     const s = hookScene(v);
     const amb = ambient(s.seed);
-    const H0 = 0.15, N0 = 0.7, S0 = 1.4, END = S0 + 0.6;
+    const H0 = 0.15, N0 = 0.7, S0 = 1.4;
     return {
-      end: END,
-      // The music goes behind a wall (the number is hidden; the total opens it on its slam), and the
-      // masked digits crackle as they scramble in.
-      cues: [{ at: 0, sfx: "muffle", dur: 0.6 }, { at: N0, sfx: "static", gain: 0.45 }],
+      end: S0 + 0.6,
       draw(g, t) {
         amb(g, t, -8);
         s.heads.forEach((e) => fade(g, e, (t - H0) / 0.3));

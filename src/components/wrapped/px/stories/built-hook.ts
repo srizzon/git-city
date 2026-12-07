@@ -34,7 +34,7 @@ function words(below: number) {
   return { heads, subs, belowTop: subTop + subH + 40 };
 }
 
-const H0 = 0.15, B0 = 0.6, S0 = 1.5, FSTEP = 0.07;
+const H0 = 0.15, B0 = 0.6, S0 = 1.5;
 
 export const FW = 34, FH = 26;
 export type Folder = { x: number; y: number };
@@ -72,14 +72,12 @@ export const builtHook: StoryDef = {
     const amb = ambient(71);
     return {
       end: S0 + 0.6,
-      // The music goes behind a wall (born opens it), one drawer for the whole row of folders.
-      cues: [{ at: 0, sfx: "muffle", dur: 0.6 }, { at: B0, sfx: "drawer", gain: 0.7 }],
       draw(g, t) {
         amb(g, t, -8);
         s.heads.forEach((e) => fade(g, e, (t - H0) / 0.3));
         s.subs.forEach((e) => fade(g, e, (t - S0) / 0.3));
         s.items.forEach((f, i) => {
-          const k = clamp((t - B0 - i * FSTEP) / 0.3);
+          const k = clamp((t - B0 - i * 0.07) / 0.3);
           if (k <= 0) return;
           g.globalAlpha = Math.min(1, k * 2);
           drawFolder(g, f.x, f.y + (1 - outBack(k)) * -14);

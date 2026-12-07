@@ -4,7 +4,6 @@ import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { FH, FW, builtScene, drawFolder } from "./built-hook";
 import { fitLines } from "./helpers-c";
-import type { Cue } from "../../music";
 
 // #8 Born answers the #7 hook ("Finished? Let's check.", approved 2026-12-02 as Graveyard). It picks
 // up #7's last frame: the words go, the same folders stay, the ones still getting pushes (alive = a
@@ -86,12 +85,10 @@ function revealLayout(v: View, s: ReturnType<typeof builtScene>) {
   return { c, big, unit, joke, dyF, bigCy: top + bl.size / 2 };
 }
 
-/** The number's punch: an outBack this long, first at full size 5/12 of the way in. */
-const SLAM = 0.35;
 /** The number lands with a punch. */
 function slam(g: G, big: El, cy: number, t: number) {
   if (t <= 0) return;
-  const k = clamp(t / SLAM);
+  const k = clamp(t / 0.35);
   scaled(g, W / 2, cy, 1 + 0.3 * (1 - outBack(k)), () => fade(g, big, t / 0.12));
 }
 
@@ -123,20 +120,11 @@ export const born: StoryDef = {
     const s = builtScene(v);
     const r = revealLayout(v, s);
     const born = v.x?.born ?? [];
-    const L0 = 0.6, STEP = 0.14, UNIT = 0.25, JOKE = 0.9;
+    const L0 = 0.6, STEP = 0.14;
     const R0 = L0 + s.items.length * STEP + 0.3;
-    // The living folders click on (three at most); the dead ones' tombstones grind up as one.
-    const lit = s.items.map((_, i) => i).filter((i) => born[i]?.alive).slice(0, 3);
-    const dead = s.items.findIndex((_, i) => !born[i]?.alive);
-    const verdicts: Cue[] = [
-      ...lit.map((i, k) => ({ at: L0 + i * STEP, sfx: "switch" as const, gain: 0.7, rate: 1 + k * 0.04 })),
-      ...(dead >= 0 ? [{ at: L0 + dead * STEP, sfx: "stone" as const, gain: 0.7 }] : []),
-    ];
     const amb = ambient(73);
     return {
       end: R0 + 1.4,
-      // The music opens on the verdicts.
-      cues: [{ at: L0, sfx: "open", dur: 0.3 }, ...verdicts],
       draw(g, t) {
         amb(g, t, -8);
         hookOut(g, s, t);
@@ -163,8 +151,8 @@ export const born: StoryDef = {
           tomb(g, x, y, outBack(clamp((t - at - 0.3) / 0.3)));
         });
         slam(g, r.big, r.bigCy, t - R0);
-        fade(g, r.unit, (t - R0 - UNIT) / 0.3);
-        r.joke.forEach((e) => fade(g, e, (t - R0 - JOKE) / 0.3));
+        fade(g, r.unit, (t - R0 - 0.25) / 0.3);
+        r.joke.forEach((e) => fade(g, e, (t - R0 - 0.9) / 0.3));
       },
     };
   },

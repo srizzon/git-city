@@ -6,7 +6,6 @@ import { faceSrc } from "./helpers-a";
 import { fitLines } from "./helpers-c";
 import { drawTower, makeTower, stars } from "../scene";
 import { yearsCards } from "./years-cards";
-import { bed } from "../sound";
 
 // #31 End: the time machine. GitHub year by year, from this year back to the dev's first
 // contribution, each year with its top public repo. Hook ("This wasn't your first year." /
@@ -63,9 +62,6 @@ function cut(name: string) {
 // ─── Shared timing and words ──────────────────────────────────
 
 const SWAP = 2.4;
-// The hook's lines from HOOK0 (one every HOOK_STEP), its sub at HOOK_SUB; at the reveal the count
-// pops in over NUM_D, the noun NOUN_D after it, the plain line UNIT_D after it.
-const HOOK0 = 0.1, HOOK_STEP = 0.15, HOOK_SUB = 0.8, NUM_D = 0.35, NOUN_D = 0.2, UNIT_D = 0.45;
 /** When the trip reaches the i-th year counted back from this year, and when the reveal lands. */
 function timing(n: number) {
   const step = Math.min(0.45, 5 / n);
@@ -105,15 +101,15 @@ function words(ys: Yr[], top: number) {
     },
     draw(g: G, t: number) {
       const o = 1 - clamp((t - SWAP) / 0.3);
-      hook.forEach((e, i) => fade(g, e, Math.min(o, clamp((t - HOOK0 - i * HOOK_STEP) / 0.3))));
-      fade(g, sub, Math.min(o, clamp((t - HOOK_SUB) / 0.3)));
+      hook.forEach((e, i) => fade(g, e, Math.min(o, clamp((t - 0.1 - i * 0.15) / 0.3))));
+      fade(g, sub, Math.min(o, clamp((t - 0.8) / 0.3)));
       const i = this.at(t);
       if (i >= 0 && t < T.reveal) {
         const c = cap[i];
         fade(g, c.yr, 1);
         c.repo.forEach((e) => fade(g, e, 1));
       }
-      const k = clamp((t - T.reveal) / NUM_D);
+      const k = clamp((t - T.reveal) / 0.35);
       if (k > 0) {
         const S = PX.S, s = 0.6 + 0.4 * outBack(k), cy = num.box.y + num.box.h / 2;
         g.save();
@@ -123,8 +119,8 @@ function words(ys: Yr[], top: number) {
         fade(g, num, k * 2);
         g.restore();
       }
-      fade(g, nounP, clamp((t - T.reveal - NOUN_D) / 0.25));
-      fade(g, unit, clamp((t - T.reveal - UNIT_D) / 0.3));
+      fade(g, nounP, clamp((t - T.reveal - 0.2) / 0.25));
+      fade(g, unit, clamp((t - T.reveal - 0.45) / 0.3));
     },
   };
 }
@@ -179,12 +175,6 @@ export const years: StoryDef = {
     const FS = 24;
     return {
       end: T.reveal + 1.4,
-      // A VHS rewinding through the years (the music steps back under it), a soft click per year, ten at most.
-      cues: [
-        { at: T.back(0), sfx: "dim", gain: 0.5, dur: T.back(n - 1) - T.back(0) + T.step },
-        bed(T.back(0), "vhs", T.back(n - 1) - T.back(0) + T.step, 0.7),
-        ...ys.slice(0, 10).map((_, k) => ({ at: T.back(k), sfx: "click" as const, gain: 0.6 })),
-      ],
       draw(g, t) {
         sky(g, t);
         rect(g, 0, GR, W, H + BLEED - GR, "#121216");

@@ -1,6 +1,5 @@
 import { TOP, BORDER, CREAM, LIME, LV, PX, RAISED, TEXT_EDGE, BLEED, H, W, clamp, fmt, label, L as Lbl, outBack, textEl, tr, wpx, type El, type G } from "../core";
 import { ambient } from "../scene";
-import { riser } from "../sound";
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { plural } from "./helpers-a";
@@ -135,15 +134,6 @@ export const totalKeyboard: StoryDef = {
     const enterLbl = Lbl("↵", 12, LIME, keys[enterI].x + keys[enterI].w / 2 - 5, r2 + 6, "bold");
     return {
       end: C.END + 1.2,
-      // One of the Wrapped's three big hits. The race is carried by a riser alone (the hook left the
-      // music muffled); on the landing the music opens, the slam and the Enter key hit together.
-      cues: [
-        riser(C.END, 1.0, 0.7),
-        { at: C.END, sfx: "open" },
-        { at: C.END, sfx: "slam", duck: true },
-        { at: C.END, sfx: "enter", gain: 0.9 },
-        { at: C.END, sfx: "sub" },
-      ],
       draw(g, t) {
         amb(g, t, t > T0 && t < C.END ? -40 : -8);
         C.draw(g, t);

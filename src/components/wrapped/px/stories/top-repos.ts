@@ -4,7 +4,6 @@ import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { FH, FW, drawFolder } from "./built-hook";
 import { fitLines } from "./helpers-c";
-import { bed } from "../sound";
 
 // #9-#11 the top repos countdown (approved 2026-12-03 as Decode), the way Spotify counts down its
 // top songs: a hook over a wall of folders, then one screen per rank (#3, #2, #1), every rank on the
@@ -106,21 +105,15 @@ function card(v: View, rank: number) {
 type Card = ReturnType<typeof card>;
 
 const cardEnd = (c: Card, T: number) => T + 1.3 + c.factEls.length * 0.3;
-/** The folder's pop: an outBack this long, first back at full size 5/12 of the way in. */
-const LIGHT = 0.35, LIGHT_LAND = LIGHT * (5 / 12);
-/** After the folder lights: the commits, then the facts one by one. */
-const N_IN = 0.3, FACT_IN = 0.7, FACT_STEP = 0.3;
 /** The folder lights with a pop once it's on the card. */
 function landed(g: G, c: Card, t: number, T: number) {
-  const pop = clamp((t - T) / LIGHT);
+  const pop = clamp((t - T) / 0.35);
   scaled(g, c.fx + (FW * BIG) / 2, c.fy + (FH * BIG) / 2, 1 + 0.25 * (1 - outBack(pop)), () => bigFolder(g, c.fx, c.fy, BIG, true));
 }
 
 // ── #9 the hook, with the wall ──────────────────────────────────────────────────────────────────
 
 const COLS = 6, ROWS = 4, WG = 12;
-/** The wall fills left to right in a row, row after row. */
-const COL_STEP = 0.03, ROW_STEP = 0.08;
 /** The hook's words over a wall of closed folders. */
 function hookScene() {
   const hl = fitLines(tr("Your commits had favorites.", "Seus commits tiveram favoritos."), MAXW, [[24, 2], [20, 3], [16, 3]], "bold");
@@ -146,15 +139,13 @@ export const reposHook: StoryDef = {
     const H0 = 0.15, B0 = 0.5, S0 = 1.6;
     return {
       end: S0 + 0.6,
-      // The music goes behind a wall (#3 opens it); the server room hums up as the wall fills.
-      cues: [{ at: 0, sfx: "muffle", dur: 0.6 }, bed(B0, "server", S0 + 0.6 - B0, 0.8)],
       draw(g, t) {
         amb(g, t, -8);
         s.heads.forEach((e) => fade(g, e, (t - H0) / 0.3));
         s.subs.forEach((e) => fade(g, e, (t - S0) / 0.3));
         // The wall fills row by row, then a few folders flicker, like covers on a shelf.
         s.slots.forEach((p, i) => {
-          const d = clamp((t - B0 - (i % COLS) * COL_STEP - Math.floor(i / COLS) * ROW_STEP) / 0.3);
+          const d = clamp((t - B0 - (i % COLS) * 0.03 - Math.floor(i / COLS) * 0.08) / 0.3);
           if (d <= 0) return;
           const flick = t > 1.2 && Math.sin(i * 12.9898 + Math.floor(t * 6) * 78.233) > 0.93;
           g.globalAlpha = Math.min(1, d * 2) * 0.7;
@@ -175,8 +166,8 @@ function rankStory(rank: number): StoryDef {
     make({ v }) {
       const c = card(v, rank);
       const amb = ambient(98 + rank);
-      const D0 = 0.4, HEAD = 0.2, SETTLE0 = D0 + 0.3, PER = Math.min(0.05, 1.2 / Math.max(1, c.nl.lines.join("").length));
-      const DONE = SETTLE0 + c.nl.lines.join("").length * PER;
+      const D0 = 0.4, PER = Math.min(0.05, 1.2 / Math.max(1, c.nl.lines.join("").length));
+      const DONE = D0 + 0.3 + c.nl.lines.join("").length * PER;
       let cache = { tick: -1, els: [] as El[] };
       const scrambled = (t: number) => {
         const tick = Math.floor(t * 20);
@@ -186,7 +177,7 @@ function rankStory(rank: number): StoryDef {
           const s = [...line]
             .map((ch) => {
               const i = idx++;
-              if (t >= SETTLE0 + i * PER || "-_.".includes(ch)) return ch;
+              if (t >= D0 + 0.3 + i * PER || "-_.".includes(ch)) return ch;
               return GLYPHS[Math.floor(Math.abs(Math.sin(i * 91.7 + tick * 13.1)) * GLYPHS.length) % GLYPHS.length];
             })
             .join("");
@@ -197,21 +188,13 @@ function rankStory(rank: number): StoryDef {
       };
       return {
         end: cardEnd(c, DONE),
-        // The countdown repeats on purpose, one step higher each rank: data chatter while the name
-        // decodes, stopping dead when it settles, a relay clunk as the folder lights. #1 adds the slam.
-        cues: [
-          { at: D0, sfx: "open", dur: 0.3 },
-          bed(D0, "chatter", DONE - D0, 0.55),
-          { at: DONE + LIGHT_LAND, sfx: "relay", gain: 0.9, rate: [1.26, 1.12, 1][rank] },
-          ...(rank === 0 ? [{ at: DONE + LIGHT_LAND, sfx: "slam" as const, duck: true }, { at: DONE + LIGHT_LAND, sfx: "sub" as const }] : []),
-        ],
         draw(g, t) {
           amb(g, t, -8);
           g.globalAlpha = clamp((t - 0.1) / 0.3);
           if (t < DONE) bigFolder(g, c.fx, c.fy, BIG, false);
           g.globalAlpha = 1;
           if (t >= DONE) landed(g, c, t, DONE);
-          fade(g, c.head, (t - HEAD) / 0.3);
+          fade(g, c.head, (t - 0.2) / 0.3);
           if (t >= D0) {
             if (t < DONE) scrambled(t).forEach((e) => e.real(g));
             else {
@@ -219,8 +202,8 @@ function rankStory(rank: number): StoryDef {
               scaled(g, W / 2, c.nameTop + c.nl.size / 2, 1 + 0.2 * (1 - outBack(nk)), () => c.names.forEach((e) => e.real(g)));
             }
           }
-          fade(g, c.n, (t - DONE - N_IN) / 0.3);
-          c.factEls.forEach((e, i) => fade(g, e, (t - DONE - FACT_IN - i * FACT_STEP) / 0.3));
+          fade(g, c.n, (t - DONE - 0.3) / 0.3);
+          c.factEls.forEach((e, i) => fade(g, e, (t - DONE - 0.7 - i * 0.3) / 0.3));
         },
       };
     },

@@ -62,19 +62,15 @@ function revealText(v: View) {
   const unit = label(n === 1 ? tr("visited your building", "visitou seu prédio") : tr("visited your building", "visitaram seu prédio"), 12, CREAM, { top: numBottom + 20 });
   return { w, num, unit };
 }
-// The hook's lines from HOOK0 (one every HOOK_STEP), its sub at HOOK_SUB; after the swap the count
-// pops in at NUM_IN over NUM_D, the noun NOUN_D after it, the plain line UNIT_D after it.
-const HOOK0 = 0.1, HOOK_STEP = 0.15, HOOK_SUB = 0.8, NUM_IN = 0.3, NUM_D = 0.35, NOUN_D = 0.2, UNIT_D = 0.45;
-
 /** The hook's words, then at `swap` the reveal's words take their place. */
 function words(v: View) {
   const H = hookText(), R = revealText(v);
   return (g: G, t: number, swap: number) => {
     const o = 1 - clamp((t - swap) / 0.3);
-    H.h.forEach((e, i) => fade(g, e, Math.min(o, clamp((t - HOOK0 - i * HOOK_STEP) / 0.3))));
-    fade(g, H.sub, Math.min(o, clamp((t - HOOK_SUB) / 0.3)));
-    const at = swap + NUM_IN;
-    const k = clamp((t - at) / NUM_D);
+    H.h.forEach((e, i) => fade(g, e, Math.min(o, clamp((t - 0.1 - i * 0.15) / 0.3))));
+    fade(g, H.sub, Math.min(o, clamp((t - 0.8) / 0.3)));
+    const at = swap + 0.3;
+    const k = clamp((t - at) / 0.35);
     if (k > 0) {
       const S = PX.S, s = 0.6 + 0.4 * outBack(k), cy = (R.num.box.y + R.num.box.h / 2) / S;
       g.save();
@@ -84,8 +80,8 @@ function words(v: View) {
       fade(g, R.num, k * 2);
       g.restore();
     }
-    fade(g, R.w, clamp((t - at - NOUN_D) / 0.25));
-    fade(g, R.unit, clamp((t - at - UNIT_D) / 0.3));
+    fade(g, R.w, clamp((t - at - 0.2) / 0.25));
+    fade(g, R.unit, clamp((t - at - 0.45) / 0.3));
   };
 }
 
@@ -145,17 +141,8 @@ const door: StoryDef = {
     const bricks = Array.from({ length: 60 }, () => ({ x: Math.floor(rnd() * 15) * 24, y: 300 + Math.floor(rnd() * 16) * 12, c: rnd() < 0.5 ? "#1a1a20" : "#16161b" }));
     const KNOCKS = [0.7, 0.85, 1.0, 1.6, 1.72, 1.84, 1.96, 2.08];
     const OPEN = DOOR_SWAP + 0.2;
-    // Faces leave the doorway at FACE0, one every FACE_STEP, each flying for FLY.
-    const FACE0 = OPEN + 0.3, FACE_STEP = 0.06, FLY = 0.4;
     return {
       end: OPEN + 0.6 + fs.cells * 0.06 + 1.2,
-      // A real knock on the door per knock (two takes, alternating, each a hair off in pitch so
-      // eight don't sound like one copied), the door creaking open, one whoosh for the faces.
-      cues: [
-        ...KNOCKS.map((at, k) => ({ at, sfx: k % 2 ? ("knock-b" as const) : ("knock-a" as const), gain: 0.9, rate: 1 + (((k * 3) % 5) - 2) * 0.02 })),
-        { at: OPEN, sfx: "creak", gain: 0.7 },
-        { at: FACE0, sfx: "faces", gain: 0.6 },
-      ],
       draw(g, t) {
         // The building's front at night: wall, porch lamp, the door.
         rect(g, 0, 290, W, 350, "#141419");
@@ -187,7 +174,7 @@ const door: StoryDef = {
         W1(g, t, DOOR_SWAP);
         // Out they come, each face flying from the doorway to its place.
         for (let i = 0; i < fs.cells; i++) {
-          const k = clamp((t - FACE0 - i * FACE_STEP) / FLY);
+          const k = clamp((t - OPEN - 0.3 - i * 0.06) / 0.4);
           if (k <= 0) continue;
           const e = outBack(k), p = pos[i];
           const x = W / 2 - S0 / 2 + (p.x - W / 2 + S0 / 2) * e, y = DY + DH / 2 - S0 / 2 + (p.y - DY - DH / 2 + S0 / 2) * e;

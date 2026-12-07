@@ -9,8 +9,6 @@ import { fitLines } from "./helpers-c";
 
 const MAXW = W - 2 * TEXT_EDGE;
 const RUN = 2.0, T0 = 0.3, END = T0 + RUN;
-// After the count lands: the sentence's lines from LINES_AT, the raw count small at COUNT_AT.
-const LINES_AT = END + 0.1, COUNT_AT = END + 0.5;
 
 export interface Hid {
   n: number;
@@ -88,8 +86,8 @@ function heroText(H: Hid, line: string) {
       fade(g, e.d, clamp(t / 0.2));
       pctSign(g, e.px, clamp(t / 0.2));
       g.restore();
-      lines.forEach((e, i) => fade(g, e, clamp((t - LINES_AT - i * 0.1) / 0.3)));
-      fade(g, count, clamp((t - COUNT_AT) / 0.3));
+      lines.forEach((e, i) => fade(g, e, clamp((t - END - 0.1 - i * 0.1) / 0.3)));
+      fade(g, count, clamp((t - END - 0.5) / 0.3));
     },
   };
 }
@@ -119,8 +117,6 @@ const icebergWith = (line: () => string): StoryDef => ({
     };
     return {
       end: END + 1,
-      // The music sinks under the waterline as the berg fills; one sonar ping when the share lands.
-      cues: [{ at: T0, sfx: "muffle", dur: 0.8 }, { at: END, sfx: "sonar", gain: 0.8 }],
       draw(g, t) {
         tx.draw(g, t);
         // The part under water lights up from the waterline down as the count climbs.
