@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ACCENTS, FORMATS, cardsFor, renderCard, type Card, type FormatId } from "./px/cards";
 import { loadBayMap, type BayMap } from "./px/bay-map";
 import type { View } from "./px/view";
@@ -21,10 +21,12 @@ export const WRAPPED_HOME = "https://thegitcity.com/wrapped";
 
 export function shareLine(v: View) {
   return tr(
-    `My ${v.year} in code: ${fmt(v.total)} contributions. Make your Git City Wrapped:`,
-    `Meu ${v.year} em código: ${fmt(v.total)} contribuições. Faça o seu Git City Wrapped:`,
+    `${fmt(v.total)} contributions on GitHub in ${v.year}. See yours:`,
+    `${fmt(v.total)} contribuições no GitHub em ${v.year}. Veja as suas:`,
   );
 }
+
+const noSub = () => () => {};
 
 function toBlob(c: HTMLCanvasElement): Promise<Blob> {
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/png"));
@@ -56,6 +58,12 @@ export default function CardPicker({ v, img, onBack, list, dy = 0, share: info, 
   const [fi, setFi] = useState<FormatId>("story");
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!note) return;
+    const id = setTimeout(() => setNote(null), 4000);
+    return () => clearTimeout(id);
+  }, [note]);
   const drag = useRef<{ x: number } | null>(null);
 
   useEffect(() => {
@@ -90,6 +98,10 @@ export default function CardPicker({ v, img, onBack, list, dy = 0, share: info, 
   const what = () => ({ login: v.login.toLowerCase(), self, from, story: fromStory, card: cards[at]?.id, card_index: at, cards: cards.length, format: fi, accent: ACCENTS[ai][0] });
   const fileName = `${sent.file}-${cards[at].id}-${fi}.png`;
 
+  // Phones share the image through the system sheet (Instagram, WhatsApp, X apps). Desktops get
+  // their own buttons: the system sheet there pastes the card twice into X.
+  const desk = useSyncExternalStore(noSub, () => window.matchMedia("(pointer: fine)").matches, () => false);
+
   async function share() {
     if (busy) return;
     setBusy(true);
@@ -109,6 +121,34 @@ export default function CardPicker({ v, img, onBack, list, dy = 0, share: info, 
     } finally {
       setBusy(false);
     }
+  }
+
+  /** The card's image on the clipboard, one PNG; saved as a file when the browser won't. */
+  async function copyImage(): Promise<"copied" | "saved"> {
+    try {
+      // A promised blob keeps the click's permission while the card renders (Safari needs that).
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": full() })]);
+      return "copied";
+    } catch {
+      download(await full(), fileName);
+      return "saved";
+    }
+  }
+  const paste = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "Cmd+V" : "Ctrl+V";
+
+  function postOnX() {
+    const copying = copyImage();
+    const x = shareTargets(linkFor, sent.text).find((t) => t.name === "X")!;
+    window.open(x.href, "_blank", "noopener,noreferrer");
+    copying.then((how) => {
+      setNote(how === "copied" ? tr(`Image copied. ${paste} in the post.`, `Imagem copiada. Cole com ${paste}.`) : tr("Image saved. Attach it to the post.", "Imagem salva. Anexe no post."));
+      track("card_shared", { ...what(), method: "x", result: how });
+    });
+  }
+  async function copyOnly() {
+    const how = await copyImage();
+    setNote(how === "copied" ? tr("Image copied.", "Imagem copiada.") : tr("Image saved.", "Imagem salva."));
+    track("card_shared", { ...what(), method: "copy_image", result: how });
   }
   async function save() {
     download(await full(), fileName);
@@ -188,7 +228,7 @@ export default function CardPicker({ v, img, onBack, list, dy = 0, share: info, 
       })}
 
       <p className="absolute left-0 right-0 text-center text-[12px] text-[#e8dcc8]" style={{ top: CY + CH + 12, letterSpacing: 1 }}>
-        {cards[at]?.name}
+        {note ? <span className="normal-case text-[#c8e64a]" aria-live="polite">{note}</span> : cards[at]?.name}
       </p>
       <div className="absolute left-0 right-0 flex justify-center gap-1" style={{ top: CY + CH + 34 }}>
         {cards.map((c, i) => (
@@ -206,10 +246,21 @@ export default function CardPicker({ v, img, onBack, list, dy = 0, share: info, 
         ))}
       </div>
       <div className="share on" style={{ top: 576 + dy }}>
-        <button className="main" onClick={share} disabled={busy}>
-          {busy ? "..." : tr("Share", "Compartilhar")}
-        </button>
-        <button className="alt" onClick={save}>
+        {desk ? (
+          <>
+            <button className="main" onClick={postOnX}>
+              {tr("Post on X", "Postar no X")}
+            </button>
+            <button className="alt" onClick={copyOnly} style={{ fontSize: 12 }}>
+              {tr("Copy", "Copiar")}
+            </button>
+          </>
+        ) : (
+          <button className="main" onClick={share} disabled={busy}>
+            {busy ? "..." : tr("Share", "Compartilhar")}
+          </button>
+        )}
+        <button className="alt" onClick={save} style={desk ? { fontSize: 12 } : undefined}>
           {tr("Save", "Salvar")}
         </button>
       </div>
@@ -219,9 +270,9 @@ export default function CardPicker({ v, img, onBack, list, dy = 0, share: info, 
           <div className="w-full space-y-4 border-t-[3px] border-[#2a2a30] bg-[#0d0d0f] p-5" onClick={stop}>
             <p className="text-[12px] normal-case leading-relaxed text-[#8c8c9c]">{tr("The image is saved. Post it with your link:", "A imagem foi salva. Poste com o seu link:")}</p>
             <div className="grid grid-cols-3 gap-2">
-              {shareTargets(linkFor, sent.text).map((s) => (
-                <a key={s.name} href={s.href} onClick={() => track("share_target_clicked", { ...what(), target: s.name.toLowerCase() })} target="_blank" rel="noopener noreferrer" className="border-[3px] border-[#2a2a30] py-2 text-center text-[11px] text-[#e8dcc8] hover:border-[#e8dcc8]">
-                  {s.name}
+              {shareTargets(linkFor, sent.text).map((t) => (
+                <a key={t.name} href={t.href} onClick={() => track("share_target_clicked", { ...what(), target: t.name.toLowerCase() })} target="_blank" rel="noopener noreferrer" className="border-[3px] border-[#2a2a30] py-2 text-center text-[11px] text-[#e8dcc8] hover:border-[#e8dcc8]">
+                  {t.name}
                 </a>
               ))}
             </div>

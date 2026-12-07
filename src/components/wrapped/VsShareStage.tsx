@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { WrappedData } from "@/lib/wrapped-shared";
+import { vsResult, type WrappedData } from "@/lib/wrapped-shared";
 import CardPicker from "./CardPicker";
 import type { Card } from "./px/cards";
 import { H, W, fontReady, loadAvatar, setLang, tr, type WLang } from "./px/core";
 import { makeView, type View } from "./px/view";
-import { vsCards, vsHeadline } from "./px/stories/vs-cards";
+import { vsCards } from "./px/stories/vs-cards";
 import "./px/wpx.css";
 import { arrival, rememberLang, track } from "@/lib/wrapped-track";
 
@@ -48,7 +48,7 @@ export default function VsShareStage({ x, y, lang }: { x: WrappedData; y: Wrappe
 
   setLang(lang);
   const share = got && {
-    text: tr(`@${x.login} vs @${y.login}, ${x.year} on GitHub: ${vsHeadline(x, y)}. Put yours next to a friend's:`, `@${x.login} vs @${y.login}, ${x.year} no GitHub: ${vsHeadline(x, y)}. Compare o seu com um amigo:`),
+    text: vsPost(x, y),
     url: `https://thegitcity.com/wrapped/vs/${x.login}/${y.login}`,
     file: `git-city-vs-${x.login}-${y.login}`,
   };
@@ -68,4 +68,18 @@ export default function VsShareStage({ x, y, lang }: { x: WrappedData; y: Wrappe
       </div>
     </div>
   );
+}
+
+/** The post that goes with a head to head card. Logins without @: on X an @ tags someone else. */
+function vsPost(x: WrappedData, y: WrappedData) {
+  const { wins, winner } = vsResult(x, y);
+  const [a, b] = [x.login, y.login];
+  const yr = x.year;
+  const cta = tr("Compare yours with a friend's:", "Compare o seu com o de um amigo:");
+  if (winner === null) return `${tr(`${a} and ${b} tied ${wins[0]}-${wins[1]} on GitHub in ${yr}.`, `${a} e ${b} empataram em ${wins[0]} a ${wins[1]} no GitHub em ${yr}.`)} ${cta}`;
+  const w = winner === 0 ? a : b;
+  const l = winner === 0 ? b : a;
+  const [hi, lo] = winner === 0 ? wins : [wins[1], wins[0]];
+  if (hi === lo) return `${tr(`${a} and ${b} tied ${hi}-${lo} on GitHub in ${yr}, and ${w} took it on contributions.`, `${a} e ${b} empataram em ${hi} a ${lo} no GitHub em ${yr}, e ${w} levou nas contribuições.`)} ${cta}`;
+  return `${tr(`${w} beat ${l} ${hi}-${lo} on GitHub in ${yr}.`, `${w} ganhou de ${l} por ${hi} a ${lo} no GitHub em ${yr}.`)} ${cta}`;
 }

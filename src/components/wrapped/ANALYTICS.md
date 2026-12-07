@@ -45,7 +45,7 @@ Every link that leaves a share carries `?ref=<login>&utm_source=<place>&utm_medi
 | `sound_toggled` | sound on/off | `on`, `story` |
 | `share_opened` | the card carousel opens | `from` (story, story_button, finale, vs), `story`, `cards` |
 | `share_closed` | the carousel is closed without leaving | `from`, `story` |
-| `card_shared` | Share pressed | card fields, `method` (native, download), `result` (sent, cancelled, error, saved) |
+| `card_shared` | a card leaves | card fields, `method` (native or download on phones; x, copy_image from the desktop buttons), `result` (sent, cancelled, error, copied, saved) |
 | `card_saved` | Save pressed | card fields |
 | `share_target_clicked` | a network in the desktop sheet | card fields, `target` |
 | `link_copied` | "Copy link" | card fields |
