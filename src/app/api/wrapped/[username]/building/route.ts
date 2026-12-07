@@ -18,7 +18,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   // Count the open for /wrapped's counter (cached data, no extra GitHub call).
   after(async () => {
     const data = await getWrapped(login).catch(() => null);
-    if (data) await recordWrappedOpen(data.login.toLowerCase(), data.year, data.avatarUrl);
+    if (data) await recordWrappedOpen(data.login.toLowerCase(), data.year, data.avatarUrl, data.contributions);
   });
   // The page shows the lot (Address card) even when the building was just created.
   const city = ok ? await getWrappedCity(login).catch(() => null) : null;
