@@ -6,8 +6,8 @@ import { plural } from "./helpers-a";
 
 // #5 Total (approved 2026-12-02): Spotify's minutes reveal in Git City words. A small word over a huge
 // number, the number speeding up through tiers (git init → touch grass, cut from Git City's real 2026
-// spread: p25 43, median 211, p75 844, p90 2,349, p95 4,259, p98 7,735, p99 11,030, p99.9 40,433, so
-// everyone gets at least "git init"; the top four split what was one long jump from 2k to 11k) and
+// spread: p25 43, median 211, p75 844; from 2k, a title every few thousand (Sam's cuts, 2026-12-07:
+// 2k, 4k, 5k, 6k, 10k, 12k) so the top tenth doesn't all read "10x dev"; p99.9 40,433 is the bot) and
 // landing with a slam: it overshoots, the screen flashes the tier colour, squares burst. Under it, the
 // keyboard from the hook's joke types by itself, as busy as the dev's year; on the slam Enter pops.
 
@@ -24,10 +24,12 @@ export const tiers = () => [
   { n: 43, word: tr("It compiles", "Compilou"), color: mix(CREAM, LIME, 0.35) },
   { n: 211, word: tr("Shipped", "Foi pra prod"), color: LV[3] },
   { n: 844, word: tr("Cracked", "Brabo"), color: mix(LV[3], LIME, 0.5) },
-  { n: 2349, word: tr("10x dev", "Dev 10x"), color: LIME },
-  { n: 4259, word: tr("Never logs off", "Mora no terminal"), color: LIME },
-  { n: 7735, word: tr("Commit machine", "Máquina de commit"), color: LIME },
-  { n: 11030, word: tr("Touch grass", "Vai tocar grama"), color: LIME },
+  { n: 2000, word: tr("10x dev", "Dev 10x"), color: LIME },
+  { n: 4000, word: tr("Never logs off", "Mora no terminal"), color: LIME },
+  { n: 5000, word: tr("Commit machine", "Máquina de commit"), color: LIME },
+  { n: 6000, word: tr("No weekends", "Sem fim de semana"), color: LIME },
+  { n: 10000, word: tr("Touch grass", "Vai tocar grama"), color: LIME },
+  { n: 12000, word: tr("No sunlight", "Não vê o sol"), color: LIME },
   { n: 40433, word: tr("Is this a bot?", "É bot?"), color: LIME },
 ];
 
