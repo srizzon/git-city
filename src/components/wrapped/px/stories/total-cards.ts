@@ -33,20 +33,24 @@ const titleCard: Card = {
     const sub = text(`${fmt(v.total)} ${noun(v.total)}`, 16, acc, { top: hero.bottom + 16 }, "bold");
     sub.draw(g);
     // The ladder, quiet: every title and where it starts, the dev's in the accent with a bar.
-    const ROW = 32, HEAD = 24;
+    // Ten titles: the rows shrink to fit between the count and the footer, at least 24 under the count.
+    const HEAD = 24, BOTTOM = 496, GAP = 24;
+    const ROW = Math.min(32, Math.floor((BOTTOM - sub.bottom - GAP - HEAD) / T.length));
     const blockH = HEAD + T.length * ROW;
-    const y0 = Math.round(sub.bottom + (480 - sub.bottom - blockH) / 2);
+    const y0 = Math.round(Math.max(sub.bottom + GAP, sub.bottom + (BOTTOM - sub.bottom - blockH) / 2));
     text(tr("TITLES BY CONTRIBUTIONS", "TÍTULOS POR CONTRIBUIÇÕES"), 8, MUTED, { top: y0, left: TEXT_EDGE }, "bold").draw(g);
     rule(g, y0 + 16);
     for (let i = T.length - 1; i >= 0; i--) {
       const t = T[i], y = y0 + HEAD + (T.length - 1 - i) * ROW;
       const mine = i === at;
       const c = mine ? acc : i < at ? MUTED : "#4a4a54";
-      if (mine) rect(g, TEXT_EDGE, y + 6, 4, 20, acc);
-      const r = text(`${fmt(t.n)}+`, 12, mine ? acc : i < at ? MUTED : "#4a4a54", { top: y + 12, right: RIGHT });
+      const ty = y + Math.round(ROW / 2) - 4; // the row's text, centred as it was at 32
+      const bh = Math.min(20, ROW - 6);
+      if (mine) rect(g, TEXT_EDGE, ty + 6 - bh / 2, 4, bh, acc);
+      const r = text(`${fmt(t.n)}+`, 12, mine ? acc : i < at ? MUTED : "#4a4a54", { top: ty, right: RIGHT });
       r.draw(g);
       const x = TEXT_EDGE + (mine ? 16 : 0);
-      text(t.word, fitIn(t.word, r.left - 16 - x, [12, 8], "bold"), c, { top: y + 12, left: x }, "bold").draw(g);
+      text(t.word, fitIn(t.word, r.left - 16 - x, [12, 8], "bold"), c, { top: ty, left: x }, "bold").draw(g);
     }
     foot(g, acc);
   },
