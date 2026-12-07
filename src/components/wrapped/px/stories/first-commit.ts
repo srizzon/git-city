@@ -3,7 +3,7 @@ import { dayLabel, type CommitView } from "../view";
 import { ambient } from "../scene";
 import type { StoryDef } from "../story";
 import { clean, fitMessage, typer } from "./helpers-c";
-import { chime, hit, riser, tease, text, ticks } from "../sound";
+import { bed } from "../sound";
 
 const MAXW = W - 2 * TEXT_EDGE;
 
@@ -56,8 +56,9 @@ export const firstCommitRewind: StoryDef = {
     const amb = ambient(11);
     return {
       end: R1 + 0.6,
-      // A swell under the rewind, a tick each day it steps back, a chime when the first day settles.
-      cues: [tease(0.05, R1), text(0.05, 2), ...ticks(R0, R1, cur, 0.4), chime(R1 + LAND * SETTLE)],
+      // A tape rewinding while the days run back (the music steps back under it), the stop button
+      // when the first day settles.
+      cues: [{ at: R0, sfx: "dim", gain: 0.5, dur: R1 - R0 }, bed(R0, "rewind", R1 - R0 + 0.1, 0.9), { at: R1 + LAND * SETTLE, sfx: "tapestop", gain: 0.9 }],
       draw(g, t) {
         const S = PX.S;
         const d = cur(t);
@@ -166,15 +167,8 @@ export const firstCommit: StoryDef = {
     const amb = ambient(11);
     return {
       end: typeMsg.end + 0.7,
-      // The square swells into the window and locks, a tick per typed letter, then the date and the reading.
-      cues: [
-        riser(Z1, Z1 - Z0, 0.6),
-        hit(Z1, "lock"),
-        ...ticks(CMD0, typeCmd.end, (t) => Math.floor((t - CMD0) * CMD_CPS), 0.6, { sfx: "key" }),
-        text(typeCmd.end + DATE_IN, 3, 0.6),
-        ...ticks(MSG0, typeMsg.end, (t) => Math.floor((t - MSG0) * MSG_CPS), 0.6, { sfx: "key" }),
-        ...(rd ? [text(typeMsg.end + READ_IN, 4, 0.6)] : []),
-      ],
+      // A keyboard only while letters type, then Enter.
+      cues: [bed(CMD0, "typing", typeCmd.end - CMD0, 0.7), bed(MSG0, "typing", typeMsg.end - MSG0, 0.7), { at: typeMsg.end, sfx: "enter", gain: 0.8 }],
       draw(g, t) {
         const S = PX.S;
         const z = easeIO(clamp((t - Z0) / (Z1 - Z0)));

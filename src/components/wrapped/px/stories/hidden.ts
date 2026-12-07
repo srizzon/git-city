@@ -2,7 +2,6 @@ import { TOP, CREAM, LIME, LV, MUTED, PX, TEXT_EDGE, W, clamp, fmt, label, outBa
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { fitLines } from "./helpers-c";
-import { hit, riser, text, ticks } from "../sound";
 
 // #18 hidden, the contributions to private repos (a count only, never names). Approved 2026-12-03 as
 // Iceberg "nobody": the private share is the hero, one sentence, the iceberg with the waterline at the
@@ -118,12 +117,10 @@ const icebergWith = (line: () => string): StoryDef => ({
       const f = (y - water) / Math.max(1, bottom - water);
       return (124 + 110 * Math.sin(Math.min(1, f * 1.4) * Math.PI * 0.5)) * (f > 0.7 ? 1 - (f - 0.7) / 0.3 * 0.7 : 1);
     };
-    const pct = Math.round(H.share * 100);
     return {
       end: END + 1,
-      // The number shows, ticks up as the berg fills under the water, slams big on the landing, then
-      // the sentence and the raw count.
-      cues: [text(0.05, 2, 0.8), ...ticks(T0, END, (t) => countAt(pct, t), 0.4), riser(END, RUN / 2, 0.7), hit(END, "slam"), text(LINES_AT, 4, 0.6), text(COUNT_AT, 3, 0.5)],
+      // The music sinks under the waterline as the berg fills; one sonar ping when the share lands.
+      cues: [{ at: T0, sfx: "muffle", dur: 0.8 }, { at: END, sfx: "sonar", gain: 0.8 }],
       draw(g, t) {
         tx.draw(g, t);
         // The part under water lights up from the waterline down as the count climbs.

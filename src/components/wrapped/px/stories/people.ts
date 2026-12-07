@@ -2,7 +2,7 @@ import { TOP, CREAM, LIME, MARGIN, MUTED, W, clamp, cutTo, fadeText, fmt, place,
 import type { StoryDef } from "../story";
 import { fitLabel } from "./helpers-a";
 import { remoteFace } from "./helpers-c";
-import { hit, pops, text } from "../sound";
+import { bed } from "../sound";
 
 // The resident line at RES_AT, the number rows from ROW0, one every ROW_STEP.
 const RES_AT = 0.3, ROW0 = 0.6, ROW_STEP = 0.4;
@@ -45,14 +45,8 @@ export const cityLife: StoryDef = {
     const DARE = FAT + 1.0;
     const fell = !!(f && face && who && did && dare);
     return {
-      // The headline, a pop per number row, then whoever took your building down lands with a punch
-      // and the dare after it.
-      cues: [
-        text(0.05, 2, 0.8),
-        ...(res ? [text(RES_AT, 3, 0.5)] : []),
-        ...pops(rows.map((_, i) => ROW0 + i * ROW_STEP), 0.6),
-        ...(fell ? [hit(FAT, "punch"), text(DARE, 4, 0.6)] : []),
-      ],
+      // The numbers sit over the city's evening; whoever took your building down shows with it crumbling.
+      cues: fell ? [{ at: FAT, sfx: "crumble", gain: 0.8 }] : [bed(0, "amb-evening", 4, 0.5)],
       draw(g, t) {
         fadeText(g, head, t, 0);
         if (res) fadeText(g, res, t, RES_AT);

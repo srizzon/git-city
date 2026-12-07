@@ -4,7 +4,7 @@ import type { View } from "../view";
 import { faceSrc } from "./helpers-a";
 import { fitLines, remoteFace } from "./helpers-c";
 import { drawTower, makeTower, skyline, stars } from "../scene";
-import { chime, clear, hit, pops, riser, tease, text } from "../sound";
+import { bed } from "../sound";
 
 // #27 + #28 People: code that lives in other people's repos. #27 is one scene: hook words ("Not
 // all your code stays home." / "Some of it moved out."), then they swap to the reveal (the count
@@ -59,8 +59,6 @@ const own = (img: HTMLImageElement) => {
 // The hook's lines from HOOK0 (one every HOOK_STEP), its sub at HOOK_SUB; after the swap the count
 // pops in at NUM_IN over NUM_D, the noun NOUN_D after it, the plain line UNIT_D after it.
 const HOOK0 = 0.1, HOOK_STEP = 0.15, HOOK_SUB = 0.8, NUM_IN = 0.3, NUM_D = 0.35, NOUN_D = 0.2, UNIT_D = 0.45;
-// outBack (core.ts) first reaches its end value 5/12 of the way in.
-const OVER = 5 / 12;
 
 function words(n: number) {
   const f = fitLines(tr("Not all your code stays home.", "Nem todo código seu fica em casa."), MAXW, [[24, 2], [20, 3]], "bold");
@@ -126,16 +124,8 @@ export const outsideStreet: StoryDef = {
     const arrive = (i: number) => SEND + i * EACH + FLY;
     return {
       end: arrive(cells - 1) + 1.6,
-      // A tease under the hook, the count lands with a punch, then a pop as each packet reaches its
-      // building, walking up the scale.
-      cues: clear([
-        tease(),
-        text(HOOK0),
-        text(HOOK_SUB, 4, 0.6),
-        hit(SWAP + NUM_IN + NUM_D * OVER, "punch"),
-        text(SWAP + NUM_IN + UNIT_D, 4, 0.6),
-        ...pops(xs.map((_, i) => arrive(i)), 0.55, 2),
-      ]),
+      // A soft whoosh for each of the first three packets leaving your roof.
+      cues: xs.slice(0, 3).map((_, i) => ({ at: SEND + i * EACH, sfx: "packet" as const, gain: 0.6, rate: 1 + i * 0.06 })),
       draw(g, t) {
         sky(g, t);
         for (const f of far) drawTower(g, f, GR, t, { lit: 0.4, on: "#2a2a22", body: "#111115" });
@@ -189,12 +179,10 @@ export const outsideTop: StoryDef = {
     // NAME_D, the stars at UNIT_AT; the owner at OWNER_AT, the door at DOOR_AT; you walk from WALK for WALK_D.
     const RISE = 0.1, RISE_D = 0.8, TITLE_AT = 0.3, NAME_AT = 0.6, NAME_D = 0.35, UNIT_AT = 1.0;
     const OWNER_AT = 0.8, DOOR_AT = 0.9, WALK = 1.2, WALK_D = 0.9;
-    const LAND = NAME_AT + NAME_D * OVER;
     return {
       end: 3.4,
-      // The tower rising builds into the repo's name landing, the stars under it, and a chime when you
-      // reach its door.
-      cues: [text(TITLE_AT, 2, 0.8), riser(LAND, LAND - RISE, 0.6), hit(LAND, "slam"), text(UNIT_AT, 4, 0.6), chime(WALK + WALK_D, 4, 0.6)],
+      // Your footsteps to the door, then its doorbell.
+      cues: [bed(WALK, "steps", WALK_D, 1.1), { at: WALK + WALK_D, sfx: "doorbell", gain: 0.7 }],
       draw(g, t) {
         sky(g, t);
         for (const o of far) drawTower(g, o, GR, t, { lit: 0.4, on: "#2a2a22", body: "#111115" });

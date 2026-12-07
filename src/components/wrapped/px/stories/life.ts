@@ -3,7 +3,7 @@ import type { StoryDef } from "../story";
 import { faceSrc, fitLabel } from "./helpers-a";
 import { wrapLines } from "./helpers-c";
 import { ambient } from "../scene";
-import { hit, pops, riser, text } from "../sound";
+import { into } from "../sound";
 
 const fade = (g: G, el: El, a: number) => {
   if (a <= 0) return;
@@ -91,16 +91,8 @@ export const growth: StoryDef = {
     };
     return {
       end: POP + 0.9,
-      // The headline, last year's face, the commits pouring while this year's face grows into the
-      // multiple landing, then the line under it.
-      cues: [
-        text(0.05, 2),
-        ...pops([GHOST], 0.5),
-        { at: G0, sfx: "scatter", gain: 0.5 },
-        riser(LAND, LAND - G0, 0.7),
-        hit(LAND, "punch"),
-        text(POP + JOKE, 4, 0.6),
-      ],
+      // A swell while this year's face grows, a bright ping when the multiple lands.
+      cues: [into(LAND, "grow", 0.8), { at: LAND, sfx: "ping", gain: 0.8 }],
       draw(g, t) {
         const S = PX.S;
         for (const d of burst) {

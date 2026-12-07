@@ -1,6 +1,6 @@
 import { BORDER, CREAM, LIME, LV, MUTED, PX, W, clamp, easeIO, fmt, imageEl, label, outBack, outCubic, rnd, setSeed, tr, type El, type G } from "../core";
 import { ambient } from "../scene";
-import { hit, pops, riser, text, ticks } from "../sound";
+import { into } from "../sound";
 import type { StoryDef } from "../story";
 import type { Proof } from "../view";
 import { faceSrc, fitLabel } from "./helpers-a";
@@ -82,16 +82,9 @@ function queue(proof: Proof): StoryDef["make"] {
     const sx = mine.x, sy = mine.y;
     return {
       end: DROP + 0.6,
-      // The line, a pop per face walking up the scale, the count ticking, your face landing in its
-      // slot (outBack over 0.35 s first reaches it 5/12 of the way in), then the call.
-      cues: [
-        text(T0, 2),
-        ...pops(tiles.map((q) => q.at).sort((a, b) => a - b), 0.55),
-        ...(many ? ticks(T0, T1, (t) => count.value(t), 0.45) : []),
-        riser(DROP + 0.35 * (5 / 12), 0.6, 0.6),
-        hit(DROP + 0.35 * (5 / 12), "lock"),
-        text(NEXT, 4, 0.7),
-      ],
+      // The faces fill in over the music; your face falls with a whoosh into its slot and latches
+      // (outBack over 0.35 s first reaches it 5/12 of the way in).
+      cues: [into(DROP + 0.35 * (5 / 12), "plunge", 0.8), { at: DROP + 0.35 * (5 / 12), sfx: "latch", gain: 0.9 }],
       draw(g, t) {
         const S = PX.S;
         for (const q of tiles) {
@@ -166,16 +159,8 @@ function map(proof: Proof): StoryDef["make"] {
     const amb = ambient(23);
     return {
       end: ZOOM1 + 0.6,
-      // The line, the lots lighting with the count, the camera diving into your lot, your face
-      // locking in when the dive ends, then the call.
-      cues: [
-        text(T0, 2),
-        { at: T0, sfx: "scatter", gain: 0.55 },
-        ...(many ? ticks(T0, T1, (t) => count.value(t), 0.4) : []),
-        { at: ZOOM0, sfx: "dive", gain: 0.8 },
-        hit(ZOOM1, "lock"),
-        text(ZOOM1 + 0.15, 4, 0.7),
-      ],
+      // The lots light over the music; the camera dives with a whoosh and your face latches into your lot.
+      cues: [into(ZOOM1, "plunge", 0.9), { at: ZOOM1, sfx: "latch", gain: 0.9 }],
       draw(g, t) {
         const S = PX.S;
         const z = easeIO(clamp((t - ZOOM0) / (ZOOM1 - ZOOM0)));

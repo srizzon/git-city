@@ -2,7 +2,7 @@ import { TOP, BG, BORDER, CREAM, LIME, LV, MUTED, PX, TEXT_EDGE, W, WD_SHORT, cl
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { fitLines } from "./helpers-c";
-import { chime, hit, riser, tease, text, ticks } from "../sound";
+import { bed, ticks } from "../sound";
 
 // #15 hook ("We booked you a desk at your coding place.") and #16 the place itself, built from the peak
 // commit hour and the busiest weekday (replaces the old hours story). Approved 2026-12-03 as Clock: a big
@@ -333,7 +333,7 @@ export const placeHook: StoryDef = {
     return {
       end: HOOK_END,
       // A tease under the question, its two lines, then the clock ticking past each hour as it spins.
-      cues: [tease(), text(HOOK0), text(HOOK_SUB, 4, 0.6), ...ticks(CLOCK_IN, HOOK_END, (t) => hourMark(t * SPIN), 0.35, { climb: false })],
+      cues: ticks(CLOCK_IN, HOOK_END, (t) => hourMark(t * SPIN), 0.7, { climb: false, sfx: "clocktick" }),
       draw(g, t) {
         hookIn(g, t, h);
         const a = outBack(clamp((t - CLOCK_IN) / CLOCK_D));
@@ -343,6 +343,8 @@ export const placeHook: StoryDef = {
     };
   },
 };
+/** Each room's sound, low under the music. */
+const AMB = { garage: "amb-garage", office: "amb-office", night: "amb-night", dawn: "amb-dawn", evening: "amb-evening" } as const;
 export const codingPlace: StoryDef = {
   id: "place",
   when: has,
@@ -363,14 +365,12 @@ export const codingPlace: StoryDef = {
     const known = p.hour != null;
     return {
       end: 3.3,
-      // The clock ticks slower and slower until the hands lock on your hour, the camera pulls back into
-      // the room, then the place's name and the verdict. With no hour the clock never lands: the name does.
+      // The clock ticks slower and slower until the hands stop on your hour with a bell, then the room's
+      // own sound as the camera pulls back into it. With no hour the clock never stops: no bell.
       cues: [
-        ...ticks(0, known ? STOP : ZOOM0 + ZOOM_D, (t) => hourMark(angAt(t)), 0.35, { climb: false }),
-        ...(known ? [riser(STOP, STOP, 0.6), hit(STOP, "lock")] : []),
-        { at: ZOOM0, sfx: "dive", gain: 0.6 },
-        known ? text(TEXT_AT + TITLE_D, 4, 0.6) : chime(TEXT_AT + TITLE_D),
-        text(TEXT_AT + VERDICT_D, 5, 0.6),
+        ...ticks(0, known ? STOP : ZOOM0 + ZOOM_D, (t) => hourMark(angAt(t)), 0.7, { climb: false, sfx: "clocktick" }),
+        ...(known ? [{ at: STOP, sfx: "clockbell" as const, gain: 0.7 }] : []),
+        bed(ZOOM0, AMB[p.kind], 4, 0.7),
       ],
       draw(g, t) {
         hookOut(g, t, h, 0);

@@ -4,7 +4,6 @@ import type { View } from "../view";
 import { faceSrc } from "./helpers-a";
 import { fitLines, remoteFace } from "./helpers-c";
 import { drawTower, makeTower, skyline, stars } from "../scene";
-import { chime, clear, hit, pops, tease, text } from "../sound";
 
 // #29 People: the crew, the devs who reviewed or merged the dev's PRs this year. One scene on the
 // #27 street: hook words ("Your PRs didn't merge themselves." / "We took names.") swap to the
@@ -49,8 +48,6 @@ const own = (img: HTMLImageElement): Draw => {
 // The hook's lines from HOOK0 (one every HOOK_STEP), its sub at HOOK_SUB; after the swap the count
 // pops in at NUM_IN over NUM_D, the noun NOUN_D after it, the plain line UNIT_D after it.
 const HOOK0 = 0.1, HOOK_STEP = 0.15, HOOK_SUB = 0.8, NUM_IN = 0.3, NUM_D = 0.35, NOUN_D = 0.2, UNIT_D = 0.45;
-// outBack (core.ts) first reaches its end value 5/12 of the way in.
-const OVER = 5 / 12;
 
 function words(n: number) {
   const f = fitLines(tr("Your PRs didn't merge themselves.", "Seus PRs não se aprovaram sozinhos."), MAXW, [[24, 2], [20, 3]], "bold");
@@ -134,17 +131,11 @@ export const crew: StoryDef = {
     const more = M.more > 0 ? place(textEl(`+${fmt(M.more)}`, 8, 0, CREAM, { font: "bold" }), { cx: lots[M.cells - 1] + TW / 2, cy: GR - towers[M.cells - 1].h - 14 }) : null;
     return {
       end: at(Math.max(0, M.cells - 1)) + 1.6,
-      // A tease under the hook, the count lands with a punch, a pop as each building lights up, a
-      // chime when the MVP chip lands.
-      cues: clear([
-        tease(),
-        text(HOOK0),
-        text(HOOK_SUB, 4, 0.6),
-        hit(SWAP + NUM_IN + NUM_D * OVER, "punch"),
-        text(SWAP + NUM_IN + UNIT_D, 4, 0.6),
-        ...pops(Array.from({ length: M.cells }, (_, i) => at(i)), 0.55, 2),
-        ...(mvp ? [chime(at(0) + MVP_D, 4, 0.6)] : []),
-      ]),
+      // A floodlight clunks on per building (five at most), a short cheer for the MVP.
+      cues: [
+        ...Array.from({ length: Math.min(5, M.cells) }, (_, i) => ({ at: at(i), sfx: "flood" as const, gain: 0.7 - i * 0.06, rate: 1 - i * 0.03 })),
+        ...(mvp ? [{ at: at(0) + MVP_D, sfx: "cheer" as const, gain: 0.6 }] : []),
+      ],
       draw(g, t) {
         sky(g, t);
         for (const f of far) drawTower(g, f, GR, t, { lit: 0.4, on: "#2a2a22", body: "#111115" });

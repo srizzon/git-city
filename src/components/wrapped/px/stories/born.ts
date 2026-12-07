@@ -4,7 +4,6 @@ import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { FH, FW, builtScene, drawFolder } from "./built-hook";
 import { fitLines } from "./helpers-c";
-import { hit, riser, text } from "../sound";
 import type { Cue } from "../../music";
 
 // #8 Born answers the #7 hook ("Finished? Let's check.", approved 2026-12-02 as Graveyard). It picks
@@ -88,7 +87,7 @@ function revealLayout(v: View, s: ReturnType<typeof builtScene>) {
 }
 
 /** The number's punch: an outBack this long, first at full size 5/12 of the way in. */
-const SLAM = 0.35, SLAM_LAND = SLAM * (5 / 12);
+const SLAM = 0.35;
 /** The number lands with a punch. */
 function slam(g: G, big: El, cy: number, t: number) {
   if (t <= 0) return;
@@ -126,21 +125,18 @@ export const born: StoryDef = {
     const born = v.x?.born ?? [];
     const L0 = 0.6, STEP = 0.14, UNIT = 0.25, JOKE = 0.9;
     const R0 = L0 + s.items.length * STEP + 0.3;
-    // Each folder in turn: a live one lights with a pop walking up the scale, a dead one sinks.
-    const verdicts: Cue[] = s.items.slice(0, 10).map((_, i) =>
-      born[i]?.alive ? { at: L0 + i * STEP, sfx: "pop", note: i, gain: 0.6 } : { at: L0 + i * STEP, sfx: "down", note: 1, gain: 0.45 },
-    );
+    // The living folders click on (three at most); the dead ones' tombstones grind up as one.
+    const lit = s.items.map((_, i) => i).filter((i) => born[i]?.alive).slice(0, 3);
+    const dead = s.items.findIndex((_, i) => !born[i]?.alive);
+    const verdicts: Cue[] = [
+      ...lit.map((i, k) => ({ at: L0 + i * STEP, sfx: "switch" as const, gain: 0.7, rate: 1 + k * 0.04 })),
+      ...(dead >= 0 ? [{ at: L0 + dead * STEP, sfx: "stone" as const, gain: 0.7 }] : []),
+    ];
     const amb = ambient(73);
     return {
       end: R0 + 1.4,
-      // The folders' verdicts one by one, the count slamming in, then the unit and the joke.
-      cues: [
-        ...verdicts,
-        riser(R0 + SLAM_LAND, R0 + SLAM_LAND - L0, 0.5),
-        hit(R0 + SLAM_LAND, "slam"),
-        text(R0 + UNIT, 3, 0.6),
-        text(R0 + JOKE, 4, 0.6),
-      ],
+      // The music opens on the verdicts.
+      cues: [{ at: L0, sfx: "open", dur: 0.3 }, ...verdicts],
       draw(g, t) {
         amb(g, t, -8);
         hookOut(g, s, t);

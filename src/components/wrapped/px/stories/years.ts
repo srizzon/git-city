@@ -6,7 +6,7 @@ import { faceSrc } from "./helpers-a";
 import { fitLines } from "./helpers-c";
 import { drawTower, makeTower, stars } from "../scene";
 import { yearsCards } from "./years-cards";
-import { hit, pops, riser, tease, text } from "../sound";
+import { bed } from "../sound";
 
 // #31 End: the time machine. GitHub year by year, from this year back to the dev's first
 // contribution, each year with its top public repo. Hook ("This wasn't your first year." /
@@ -66,8 +66,6 @@ const SWAP = 2.4;
 // The hook's lines from HOOK0 (one every HOOK_STEP), its sub at HOOK_SUB; at the reveal the count
 // pops in over NUM_D, the noun NOUN_D after it, the plain line UNIT_D after it.
 const HOOK0 = 0.1, HOOK_STEP = 0.15, HOOK_SUB = 0.8, NUM_D = 0.35, NOUN_D = 0.2, UNIT_D = 0.45;
-// outBack (core.ts) first reaches its end value 5/12 of the way in.
-const OVER = 5 / 12;
 /** When the trip reaches the i-th year counted back from this year, and when the reveal lands. */
 function timing(n: number) {
   const step = Math.min(0.45, 5 / n);
@@ -179,19 +177,13 @@ export const years: StoryDef = {
     const labels = groundYears(ys, (i) => towers[i].x + tw / 2, GR + 8);
     const rise = (i: number) => T.back(n - 1 - i);
     const FS = 24;
-    const LAND = T.reveal + NUM_D * OVER;
     return {
       end: T.reveal + 1.4,
-      // A tease under the hook, a pop for each year the trip rewinds to (its tower rising, the face
-      // hopping), tension from the oldest year into the count, which lands with a slam.
+      // A VHS rewinding through the years (the music steps back under it), a soft click per year, ten at most.
       cues: [
-        tease(),
-        text(HOOK0),
-        text(HOOK_SUB, 4, 0.6),
-        ...pops(ys.map((_, k) => T.back(k)), 0.55),
-        riser(LAND, LAND - T.back(n - 1), 0.6),
-        hit(LAND, "slam"),
-        text(T.reveal + UNIT_D, 4, 0.6),
+        { at: T.back(0), sfx: "dim", gain: 0.5, dur: T.back(n - 1) - T.back(0) + T.step },
+        bed(T.back(0), "vhs", T.back(n - 1) - T.back(0) + T.step, 0.7),
+        ...ys.slice(0, 10).map((_, k) => ({ at: T.back(k), sfx: "click" as const, gain: 0.6 })),
       ],
       draw(g, t) {
         sky(g, t);

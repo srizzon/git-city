@@ -2,7 +2,7 @@ import { BORDER, CREAM, LIME, LV, MUTED, PX, TEXT_EDGE, W, clamp, fmt, label, ou
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { fitLines } from "./helpers-c";
-import { hit, riser, text } from "../sound";
+import { bed } from "../sound";
 
 // #19 vibe check, approved 2026-12-03 as Meter: a needle swings from "by hand" to "full vibe" and
 // lands on an identity label from the share of sampled commits an AI co-signed (Co-Authored-By
@@ -81,17 +81,8 @@ export const vibe: StoryDef = {
     const SWING = 0.5, SWEEP = 0.6, WORD = END - 0.2, FACT = END + 0.2, KICK = END + 0.7;
     return {
       end: END + 1,
-      // The needle sweeps up to full vibe and drops back, tension while it wobbles, the word lands
-      // with a hit, then the fact and the catchphrase.
-      cues: [
-        text(0.05, 2, 0.8),
-        { at: SWING, sfx: "up", note: 0, gain: 0.6 },
-        { at: SWING + SWEEP, sfx: "down", note: 4, gain: 0.5 },
-        riser(WORD, WORD - SWING - SWEEP, 0.6),
-        hit(WORD, "lock"),
-        text(FACT, 4, 0.6),
-        ...(kick ? [text(KICK, 3, 0.5)] : []),
-      ],
+      // The needle's spring creaks while it swings and wobbles; a rubber stamp when the label lands.
+      cues: [bed(SWING, "needle", WORD - SWING, 0.7), { at: WORD, sfx: "stamp", gain: 0.9 }],
       draw(g, t) {
         fade(g, head, clamp(t / 0.3));
         // The dial: blocks along a half circle, dark to lime.

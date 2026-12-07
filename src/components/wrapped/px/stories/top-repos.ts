@@ -4,7 +4,7 @@ import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { FH, FW, drawFolder } from "./built-hook";
 import { fitLines } from "./helpers-c";
-import { hit, pops, riser, tease, text, ticks } from "../sound";
+import { bed } from "../sound";
 
 // #9-#11 the top repos countdown (approved 2026-12-03 as Decode), the way Spotify counts down its
 // top songs: a hook over a wall of folders, then one screen per rank (#3, #2, #1), every rank on the
@@ -146,8 +146,8 @@ export const reposHook: StoryDef = {
     const H0 = 0.15, B0 = 0.5, S0 = 1.6;
     return {
       end: S0 + 0.6,
-      // A swell left hanging, the headline, a pop per row of folders filling the wall, then the call.
-      cues: [tease(0.05, S0 + 0.6), text(H0, 2), ...pops(Array.from({ length: ROWS }, (_, r) => B0 + r * ROW_STEP), 0.5), text(S0, 4, 0.8)],
+      // The music goes behind a wall (#3 opens it); the server room hums up as the wall fills.
+      cues: [{ at: 0, sfx: "muffle", dur: 0.6 }, bed(B0, "server", S0 + 0.6 - B0, 0.8)],
       draw(g, t) {
         amb(g, t, -8);
         s.heads.forEach((e) => fade(g, e, (t - H0) / 0.3));
@@ -197,14 +197,13 @@ function rankStory(rank: number): StoryDef {
       };
       return {
         end: cardEnd(c, DONE),
-        // The rank, a tick per letter of the name settling, the folder lighting up, then the commits and the fact.
+        // The countdown repeats on purpose, one step higher each rank: data chatter while the name
+        // decodes, stopping dead when it settles, a relay clunk as the folder lights. #1 adds the slam.
         cues: [
-          text(HEAD, 2),
-          ...ticks(SETTLE0, DONE, (t) => Math.floor((t - SETTLE0) / PER), 0.4),
-          ...(DONE + LIGHT_LAND - D0 >= 0.6 ? [riser(DONE + LIGHT_LAND, DONE + LIGHT_LAND - D0, 0.6)] : []),
-          hit(DONE + LIGHT_LAND, rank === 0 ? "slam" : "lock", rank === 0 ? 1 : 0.85),
-          text(DONE + N_IN, 3, 0.6),
-          ...(c.factEls.length ? [text(DONE + FACT_IN, 4, 0.6)] : []),
+          { at: D0, sfx: "open", dur: 0.3 },
+          bed(D0, "chatter", DONE - D0, 0.55),
+          { at: DONE + LIGHT_LAND, sfx: "relay", gain: 0.9, rate: [1.26, 1.12, 1][rank] },
+          ...(rank === 0 ? [{ at: DONE + LIGHT_LAND, sfx: "slam" as const, duck: true }, { at: DONE + LIGHT_LAND, sfx: "sub" as const }] : []),
         ],
         draw(g, t) {
           amb(g, t, -8);

@@ -3,7 +3,7 @@ import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { fitLines, ownFace } from "./helpers-c";
 import { ambient } from "../scene";
-import { hit, riser, tease, text } from "../sound";
+import { riser } from "../sound";
 
 // The dev's card, the climax before the summary. A tease over a deck of sealed cards
 // ("N devs coded in Git City this year. Only one card has your face."), then the card rises and
@@ -275,8 +275,8 @@ function hookFor(backOf: Back): StoryDef {
       const dk = deck(backOf(v));
       return {
         end: 2.6,
-        // A tease under the setup, nothing revealed yet: the line, then the sub.
-        cues: [tease(), text(HOOK0), text(HOOK_SUB, 4, 0.6)],
+        // The music goes behind a wall (the card opens it), the deck shuffles in.
+        cues: [{ at: 0, sfx: "muffle", dur: 0.6 }, { at: DECK_IN, sfx: "shuffle", gain: 0.7 }],
         draw(g, t) {
           amb(g, t, -6);
           T.h.forEach((e, i) => fade(g, e, clamp((t - HOOK0 - i * HOOK_STEP) / 0.3)));
@@ -309,9 +309,15 @@ function cardFor(backOf: Back): StoryDef {
       const RISE_D = 0.7, HEAD_AT = FLIP + FD, JOKE_AT = FLIP + FD + 0.6;
       return {
         end: FLIP + FD + 1.8,
-        // Tension from the card rising until it turns face up with a slam, the days lighting up on
-        // it, then the label and the joke.
-        cues: [riser(UP, UP - RISE, 0.7), hit(UP, "slam"), { at: UP, sfx: "scatter", gain: 0.5 }, text(HEAD_AT, 2, 0.6), text(JOKE_AT, 4, 0.6)],
+        // The Wrapped's biggest hit: a riser as the card rises, the flip, and on the frame it turns
+        // face up the music opens with the impact and a sub under it.
+        cues: [
+          riser(UP, UP - RISE, 0.7),
+          { at: FLIP, sfx: "cardflip", gain: 0.8 },
+          { at: UP, sfx: "open" },
+          { at: UP, sfx: "impact", duck: true },
+          { at: UP, sfx: "sub" },
+        ],
         draw(g, t) {
           const S = PX.S;
           amb(g, t, -6);

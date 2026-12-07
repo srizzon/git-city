@@ -3,7 +3,6 @@ import { ambient } from "../scene";
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { fitLines } from "./helpers-c";
-import { hit, pops, riser, tease, text } from "../sound";
 
 // #13 + #14, the top language as one scene (approved 2026-12-03 as Card). #13 asks (no number):
 // "What did you write the most?" with three answers, the dev's own and two popular decoys. #14
@@ -121,11 +120,8 @@ export const languageGuess: StoryDef = {
         picked = i;
         at = now();
         const right = opts[i] === answer;
-        // Right: a chime and a lift as "Called it." pops; wrong: a drop.
-        if (right) {
-          sound({ at: 0, sfx: "chime", note: 2, gain: 0.8 });
-          sound({ at: 0, sfx: "up", note: 4, gain: 0.55 });
-        } else sound({ at: 0, sfx: "down", note: 2, gain: 0.6 });
+        // Right: a game-show ding; wrong: the buzzer. The only sound the dev triggers.
+        sound({ at: 0, sfx: right ? "correct" : "buzzer", gain: 0.8 });
         b.classList.add(right ? "right" : "wrong");
         setTimeout(() => buttons.forEach((x, j) => (opts[j] === answer ? x.classList.add("right") : j !== i && x.classList.add("fade"))), right ? 0 : 500);
       };
@@ -144,8 +140,9 @@ export const languageGuess: StoryDef = {
       get end() {
         return at === null ? 60 : at + 1.6;
       },
-      // A swell left hanging, the question, the three answers showing up, then the dry line.
-      cues: [tease(0.05), text(H0, 2), ...pops([OPTS0], 0.5), text(S0, 4, 0.7)],
+      // The music goes behind a wall while the question hangs (the card opens it); the answer's
+      // ding or buzzer is the dev's own.
+      cues: [{ at: 0, sfx: "muffle", dur: 0.6 }],
       draw(g, t) {
         amb(g, t, -8);
         heads.forEach((e) => fade(g, e, (t - H0) / 0.3));
@@ -226,8 +223,8 @@ export const languageCard: StoryDef = {
     };
     return {
       end: FLIP + FD + 1.4,
-      // The card drops in face down, builds through the flip, locks face up, then the share line.
-      cues: [...pops([IN], 0.6), riser(FACE_UP, FACE_UP - IN, 0.7), hit(FACE_UP, "lock"), text(FACE_UP + SHARE_IN, 4, 0.6)],
+      // The card whooshes in face down, snaps over, and shimmers as its colour shows.
+      cues: [{ at: IN, sfx: "cardin", gain: 0.7 }, { at: FLIP, sfx: "flip", gain: 0.9 }, { at: FACE_UP, sfx: "open", dur: 0.3 }, { at: FACE_UP, sfx: "shimmer", gain: 0.6 }],
       draw(g, t) {
         amb(g, t, -8);
         fade(g, headL, (t - FLIP - FD) / 0.3);

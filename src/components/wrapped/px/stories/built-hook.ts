@@ -3,7 +3,6 @@ import { ambient } from "../scene";
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { fitLines } from "./helpers-c";
-import { pops, tease, text } from "../sound";
 
 // #7 The Built chapter's hook (copy C, picked 2026-12-02): "Side projects: started. / Finished? Let's
 // check." No number in the words (COPY.md rule 1). Under them, one closed folder per repo started
@@ -73,8 +72,8 @@ export const builtHook: StoryDef = {
     const amb = ambient(71);
     return {
       end: S0 + 0.6,
-      // A swell left hanging, the headline, a pop per folder dropping in, then the doubt.
-      cues: [tease(0.05, S0 + 0.6), text(H0, 2), ...pops(s.items.map((_, i) => B0 + i * FSTEP), 0.55), text(S0, 4, 0.8)],
+      // The music goes behind a wall (born opens it), one drawer for the whole row of folders.
+      cues: [{ at: 0, sfx: "muffle", dur: 0.6 }, { at: B0, sfx: "drawer", gain: 0.7 }],
       draw(g, t) {
         amb(g, t, -8);
         s.heads.forEach((e) => fade(g, e, (t - H0) / 0.3));
