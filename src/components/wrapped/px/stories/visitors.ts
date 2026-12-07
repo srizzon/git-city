@@ -2,7 +2,6 @@ import { TOP, CREAM, LIME, PX, TEXT_EDGE, BLEED, H, W, clamp, fitSize, fmt, labe
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { fitLines, remoteFace } from "./helpers-c";
-import { chime, hit, pops, riser, tease, text } from "../sound";
 
 // #22 + #23 in one scene: someone keeps knocking on the dev's front door ("Your building got
 // visitors this year." / "We kept the guest list."), it opens and the visitors' faces fly out.
@@ -66,8 +65,6 @@ function revealText(v: View) {
 // The hook's lines from HOOK0 (one every HOOK_STEP), its sub at HOOK_SUB; after the swap the count
 // pops in at NUM_IN over NUM_D, the noun NOUN_D after it, the plain line UNIT_D after it.
 const HOOK0 = 0.1, HOOK_STEP = 0.15, HOOK_SUB = 0.8, NUM_IN = 0.3, NUM_D = 0.35, NOUN_D = 0.2, UNIT_D = 0.45;
-// outBack (core.ts) first reaches its end value 5/12 of the way in.
-const OVER = 5 / 12;
 
 /** The hook's words, then at `swap` the reveal's words take their place. */
 function words(v: View) {
@@ -150,21 +147,14 @@ const door: StoryDef = {
     const OPEN = DOOR_SWAP + 0.2;
     // Faces leave the doorway at FACE0, one every FACE_STEP, each flying for FLY.
     const FACE0 = OPEN + 0.3, FACE_STEP = 0.06, FLY = 0.4;
-    const LAND = DOOR_SWAP + NUM_IN + NUM_D * OVER;
     return {
       end: OPEN + 0.6 + fs.cells * 0.06 + 1.2,
-      // A tease under the hook, a low thud per knock, tension from the last knock into the count
-      // landing as the door swings open, a pop per face flying out, a chime when the #1 fan lands.
+      // A real knock on the door per knock (two takes, alternating, each a hair off in pitch so
+      // eight don't sound like one copied), the door creaking open, one whoosh for the faces.
       cues: [
-        tease(),
-        text(HOOK0),
-        text(HOOK_SUB, 4, 0.6),
-        ...KNOCKS.map((at) => ({ at, sfx: "knock" as const, gain: 0.8 })),
-        riser(LAND, LAND - KNOCKS[KNOCKS.length - 1], 0.6),
-        hit(LAND, "punch"),
-        ...pops(fs.shown.map((_, i) => FACE0 + i * FACE_STEP), 0.5, 2),
-        ...(fan ? [chime(FACE0 + FLY, 4, 0.6)] : []),
-        text(DOOR_SWAP + NUM_IN + UNIT_D, 4, 0.6),
+        ...KNOCKS.map((at, k) => ({ at, sfx: k % 2 ? ("knock-b" as const) : ("knock-a" as const), gain: 0.9, rate: 1 + (((k * 3) % 5) - 2) * 0.02 })),
+        { at: OPEN, sfx: "creak", gain: 0.7 },
+        { at: FACE0, sfx: "faces", gain: 0.6 },
       ],
       draw(g, t) {
         // The building's front at night: wall, porch lamp, the door.

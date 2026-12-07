@@ -2,7 +2,6 @@ import { BORDER, CREAM, LIME, MUTED, PX, TEXT_EDGE, W, clamp, label, outBack, ou
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { fitLines } from "./helpers-c";
-import { hit, riser, text, ticks } from "../sound";
 import { rankFromLevel } from "@/lib/xp";
 
 // #26 Git City level, a plain slide: the rank titles roll past like an elevator display while
@@ -83,15 +82,8 @@ export const level: StoryDef = {
     const LAND = END + POP_D * OVER;
     return {
       end: AT + 1.4,
-      // "Level N" lands, a tick per level as the ladder rolls (tension while it climbs), today's title
-      // pops in with a hit, then the line under it.
-      cues: [
-        text(WORD_IN, 2, 0.8),
-        ...(steps ? ticks(T0, END, levelAt, 0.5) : []),
-        ...(END - T0 >= 0.6 ? [riser(LAND, LAND - T0, 0.6)] : []),
-        hit(LAND, "lock"),
-        text(UNIT_AT, 4, 0.6),
-      ],
+      // An elevator: its hum while the ranks roll past, the ding when your title lands.
+      cues: [...(steps ? [{ at: T0, sfx: "elevator" as const, gain: 1.3, len: END - T0 + 0.15 }] : []), { at: LAND, sfx: "ding", gain: 0.8 }],
       draw(g, t) {
         const S = PX.S;
         const n = levelAt(t);

@@ -26,6 +26,8 @@ import "./px/wpx.css";
 const HOLD_MS = 220;
 /** Every story id in play order, so a story knows its chapter's track. */
 const ORDER = ALL_STORIES.map((s) => s.id);
+/** The stories whose sound follows the spotting sheet (2026-12-07); the others stay silent until redone. */
+const SOUNDED = new Set(["volume-hook", "total", "visitors", "level"]);
 const SWIPE = 40;
 /** The longest wait for the story extras before playing without them. */
 const EXTRAS_WAIT_MS = 25_000;
@@ -147,12 +149,12 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
   // When the current page's animation is over (seconds on its clock).
   const settleAt = useRef(0);
 
-  // Each page plays its chapter's track. The finale has no clock of its own: it lands with a chime.
+  // Each page plays its chapter's track, unmuffled after the stories.
   useEffect(() => {
     if (!ready) return;
     music.current?.play(trackFor(i < PICK ? stories[i].id : null, ORDER));
-    if (i === END) music.current?.cue({ at: 0, sfx: "chime", note: 0, gain: 0.7 });
-  }, [i, ready, PICK, END, stories]);
+    if (i >= PICK) music.current?.muffle(false);
+  }, [i, ready, PICK, stories]);
 
   // Fit the 360x640 stage to the screen; draw at the screen's density.
   useEffect(() => {
@@ -203,6 +205,10 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
     } catch (err) {
       console.error("wrapped story failed", story.id, err);
     }
+    // Only the stories redone to the spotting sheet make sound yet; the rest play the music alone.
+    const cues = SOUNDED.has(story.id) ? (m?.cues ?? []) : [];
+    // The music opens on every story but the ones that open it themselves (a hook's reveal).
+    if (!cues.some((c) => c.sfx === "open")) music.current?.muffle(false);
     let raf = 0;
     let shown = false;
     let lastCue = -0.001;
@@ -213,7 +219,8 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
       const tn = now();
       if (m) m.draw(g, tn);
       // Sound cues the clock passed since the last frame; a jump (a tap finishing it) skips them.
-      if (m?.cues && tn - lastCue < 0.3) for (const c of m.cues) if (c.at > lastCue && c.at <= tn) music.current?.cue(c);
+      // The music's muffle and open still apply, so a skipped reveal doesn't leave it muffled.
+      for (const c of cues) if (c.at > lastCue && c.at <= tn && (tn - lastCue < 0.3 || c.sfx === "muffle" || c.sfx === "open")) music.current?.cue(c);
       lastCue = tn;
       const settled = (m?.end ?? story.share ?? 2.5) + 0.4;
       settleAt.current = settled;
@@ -307,7 +314,6 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
   }
   function begin() {
     music.current?.unlock();
-    music.current?.cue({ at: 0, sfx: "boot", gain: 0.8 });
     setStarted(true);
   }
   function up(e: React.PointerEvent<HTMLDivElement>) {
@@ -367,7 +373,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
             {ready && (i >= PICK || storyCards) && <div className="absolute inset-0 z-20 bg-[#0d0d0f]" />}
             <div className="absolute left-0 z-20" style={{ top: dy, width: W, height: H, pointerEvents: ready && (i >= PICK || storyCards) ? "auto" : "none" }}>
               {ready && img && storyCards && <CardPicker v={vShare} img={img} dy={dy} list={storyCards} onBack={() => setStoryCards(null)} />}
-              {ready && i === LETTER && !storyCards && <FounderNote login={data.login} year={v.year} devs={devs} onNext={() => go(LETTER + 1)} sfx={(c) => music.current?.cue(c)} />}
+              {ready && i === LETTER && !storyCards && <FounderNote login={data.login} year={v.year} devs={devs} onNext={() => go(LETTER + 1)} />}
               {ready && i === END && !storyCards && <Finale login={data.login} year={v.year} cover={cover} onReplay={() => go(0)} onShare={allCards.length ? () => setStoryCards(allCards) : undefined} />}
             </div>
             {/* The same chrome on every page, like Spotify's. Header: back to the previous page on the left,

@@ -1,6 +1,6 @@
 import { TOP, BORDER, CREAM, LIME, LV, PX, RAISED, TEXT_EDGE, BLEED, H, W, clamp, fmt, label, L as Lbl, outBack, textEl, tr, wpx, type El, type G } from "../core";
 import { ambient } from "../scene";
-import { hit, riser, text, ticks } from "../sound";
+import { riser } from "../sound";
 import type { StoryDef } from "../story";
 import type { View } from "../view";
 import { plural } from "./helpers-a";
@@ -133,18 +133,16 @@ export const totalKeyboard: StoryDef = {
     // A quiet year types quietly: 9 contributions barely touch the keys, 10k hammer them.
     const busy = clamp(Math.log10(v.total + 1) / 4);
     const enterLbl = Lbl("↵", 12, LIME, keys[enterI].x + keys[enterI].w / 2 - 5, r2 + 6, "bold");
-    // The count crosses each tier's floor at T0 + RUN * (floor / N)^(1/2.6) (the inverse of its ease).
-    const ups = C.T.slice(1, C.finalI + 1).map((tier) => T0 + RUN * Math.pow(tier.n / C.N, 1 / 2.6));
     return {
       end: C.END + 1.2,
-      // The keys type as fast as the count climbs, each new word levels up, Enter slams on the landing.
+      // One of the Wrapped's three big hits. The race is carried by a riser alone (the hook left the
+      // music muffled); on the landing the music opens, the slam and the Enter key hit together.
       cues: [
-        text(0.05, 2, 0.8),
-        { at: T0, sfx: "typing", gain: 0.25 + 0.55 * busy },
-        ...ticks(T0, C.END, C.value, 0.35),
-        ...ups.filter((at) => at < C.END - 0.12).map((at, k) => ({ at, sfx: "up" as const, note: 2 + k, gain: 0.55 })),
         riser(C.END, 1.0, 0.7),
-        hit(C.END, "slam"),
+        { at: C.END, sfx: "open" },
+        { at: C.END, sfx: "slam", duck: true },
+        { at: C.END, sfx: "enter", gain: 0.9 },
+        { at: C.END, sfx: "sub" },
       ],
       draw(g, t) {
         amb(g, t, t > T0 && t < C.END ? -40 : -8);

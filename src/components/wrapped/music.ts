@@ -14,11 +14,11 @@ const FADE = 0.8;
 /** The music sits under the effects: they carry the moments. */
 const LEVEL = 0.45;
 /** Foley, recorded: things a synth can't fake. */
-export const SFX = ["boot", "scatter", "dive", "lock", "typing", "slam", "gameover", "win", "stars", "punch", "pen"] as const;
+export const SFX = ["boot", "scatter", "dive", "lock", "typing", "slam", "gameover", "win", "stars", "punch", "pen", "static", "enter", "knock-a", "knock-b", "creak", "faces", "elevator", "ding"] as const;
 export type Sample = (typeof SFX)[number];
 /** Everything a cue can play: a sample, a tuned synth sound, or `hit`, the layered reveal
  * (the sample in `layer`, a low sub and a chime in the key, the music ducked under it). */
-export type Sfx = Sample | Synth | "hit";
+export type Sfx = Sample | Synth | "hit" | "muffle" | "open";
 /** Each chapter's key (detected from the track), as the MIDI note the tuned sounds start from. */
 const TONIC: Record<Track, number> = { boot: 72, numbers: 67, city: 69, letter: 76 };
 
@@ -35,8 +35,14 @@ export interface Cue {
   duck?: boolean;
   /** The recorded layer of a `hit`. */
   layer?: Sample;
+  /** Samples: playback speed (1 = as recorded; small changes keep a repeated sound alive). */
+  rate?: number;
+  /** Samples: cut it after this many seconds, with a short fade (a hum that stops with the picture). */
+  len?: number;
 }
 const KEY = "wrapped-sound";
+/** The music's low-pass when open (nothing cut) and muffled (behind a wall). */
+const OPEN_HZ = 20000, MUFFLE_HZ = 300, MUFFLE_LEVEL = 0.75;
 
 type Voice = { el: HTMLAudioElement; gain: GainNode };
 
@@ -47,20 +53,33 @@ export class Music {
   private want: Track = "boot";
   private buffers = new Map<Sample, AudioBuffer>();
   private music: GainNode | null = null;
+  /** A low-pass on the music: closed while a hook holds something back, open on the reveal. */
+  private lp: BiquadFilterNode[] = [];
+  /** The music's level under the muffle (a wall also makes it quieter). */
+  private wall: GainNode | null = null;
   /** Every effect goes through one bus: a light compressor and a shared small room. */
   private bus: AudioNode | null = null;
   private noise: AudioBuffer | null = null;
   on: boolean;
 
-  // The effects download while the year loads, so the first tap's sound is ready; they decode
-  // once there is an audio context (after that tap).
+  // The effects download and decode while the year loads (an offline context needs no tap), so
+  // the first story's sounds are ready on the first tap. Without one, they decode after that tap.
   private raw = new Map<Sample, Promise<ArrayBuffer | null>>();
   private pending: { c: Cue; at: number } | null = null;
 
   constructor() {
     this.on = typeof localStorage === "undefined" || localStorage.getItem(KEY) !== "off";
-    if (typeof window !== "undefined")
-      for (const n of SFX) this.raw.set(n, fetch(`/sounds/wrapped/sfx/${n}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null));
+    if (typeof window === "undefined") return;
+    const off = typeof OfflineAudioContext === "undefined" ? null : new OfflineAudioContext(1, 1, 44100);
+    for (const n of SFX) {
+      const got = fetch(`/sounds/wrapped/sfx/${n}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+      this.raw.set(n, got);
+      if (off)
+        void got
+          .then((b) => (b ? off.decodeAudioData(b.slice(0)) : null))
+          .then((buf) => buf && !this.buffers.has(n) && this.buffers.set(n, buf))
+          .catch(() => {});
+    }
   }
 
   /** Call from a tap or key press: the first one unlocks the sound. */
@@ -74,7 +93,16 @@ export class Music {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.ctx = new AC();
     this.music = this.ctx.createGain();
-    this.music.connect(this.ctx.destination);
+    // Two low-passes in a row: a steep cut, so even a dark track clearly goes behind the wall.
+    this.lp = [0, 1].map(() => {
+      const f = this.ctx!.createBiquadFilter();
+      f.type = "lowpass";
+      f.frequency.value = OPEN_HZ;
+      f.Q.value = 0.8;
+      return f;
+    });
+    this.wall = this.ctx.createGain();
+    this.music.connect(this.lp[0]).connect(this.lp[1]).connect(this.wall).connect(this.ctx.destination);
     const comp = this.ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.ratio.value = 3;
@@ -134,7 +162,9 @@ export class Music {
   /** Plays a cue now. */
   cue(c: Cue) {
     const ctx = this.ctx, bus = this.bus;
-    if (!ctx || !bus || !this.on) return;
+    if (!ctx || !bus) return;
+    if (c.sfx === "muffle" || c.sfx === "open") return this.muffle(c.sfx === "muffle", c.dur);
+    if (!this.on) return;
     const at = ctx.currentTime + 0.005, gain = c.gain ?? 1;
     const tonic = TONIC[this.current ?? this.want];
     if (c.sfx === "hit") {
@@ -162,9 +192,30 @@ export class Music {
     }
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = buf;
-    g.gain.value = gain;
+    src.playbackRate.value = c.rate ?? 1;
+    const now = ctx.currentTime;
+    g.gain.setValueAtTime(gain, now);
     src.connect(g).connect(this.bus!);
-    src.start();
+    src.start(now);
+    if (c.len) {
+      g.gain.setValueAtTime(gain, now + Math.max(0, c.len - 0.12));
+      g.gain.linearRampToValueAtTime(0, now + c.len);
+      src.stop(now + c.len + 0.02);
+    }
+  }
+
+  /** Closes the music's low-pass (a hook: the music sounds behind a wall) or opens it (the reveal).
+   * Closing glides over `dur` seconds, opening snaps unless given a time. */
+  muffle(on: boolean, dur?: number) {
+    if (!this.ctx || !this.wall) return;
+    const now = this.ctx.currentTime, to = on ? MUFFLE_HZ : OPEN_HZ, end = now + (dur ?? (on ? 0.5 : 0.08));
+    if (Math.abs(this.lp[0].frequency.value - to) < 1) return;
+    for (const p of [...this.lp.map((f) => f.frequency), this.wall.gain]) {
+      p.cancelScheduledValues(now);
+      p.setValueAtTime(p.value, now);
+    }
+    for (const f of this.lp) f.frequency.exponentialRampToValueAtTime(to, end);
+    this.wall.gain.linearRampToValueAtTime(on ? MUFFLE_LEVEL : 1, end);
   }
 
   /** The music dips under a big moment and comes back. */
@@ -183,7 +234,7 @@ export class Music {
       ?.then((b) => (b && this.ctx ? this.ctx.decodeAudioData(b.slice(0)) : null))
       .then((buf) => {
         if (!buf) return;
-        this.buffers.set(n, buf);
+        if (!this.buffers.has(n)) this.buffers.set(n, buf);
         const p = this.pending;
         if (p && (p.c.sfx === n || p.c.layer === n) && performance.now() - p.at < 600) {
           this.pending = null;
