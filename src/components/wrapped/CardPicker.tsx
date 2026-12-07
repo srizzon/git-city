@@ -7,6 +7,7 @@ import { loadBayMap, type BayMap } from "./px/bay-map";
 import type { View } from "./px/view";
 import { fmt, tr } from "./px/core";
 import { shareTargets, CopyButton } from "./ShareSheet";
+import { shareUrl, track } from "@/lib/wrapped-track";
 
 // Share: pick a card, a colour and where it goes (Stories 9:16 or Feed/X/LinkedIn 4:5),
 // then share the image (phones) or save it and post it (desktop). Laid out in story units.
@@ -48,7 +49,7 @@ export interface ShareInfo {
 
 /** `list`: a story's own cards (its Share button); without it, the end-of-Wrapped cards.
  * `share`: what the post says and links to; the dev's own Wrapped by default. No `onBack`, no back button. */
-export default function CardPicker({ v, img, onBack, list, dy = 0, share: info }: { v: View; img: HTMLImageElement; onBack?: () => void; list?: Card[]; /** How far the 640 stage sits below the screen's top on a tall phone: the header and footer stay on the screen's edges. */ dy?: number; share?: ShareInfo }) {
+export default function CardPicker({ v, img, onBack, list, dy = 0, share: info, from = "finale", fromStory = null, self }: { v: View; img: HTMLImageElement; onBack?: () => void; list?: Card[]; /** How far the 640 stage sits below the screen's top on a tall phone: the header and footer stay on the screen's edges. */ dy?: number; share?: ShareInfo; /** Analytics: where the carousel was opened from, and the story's id. */ from?: string; fromStory?: string | null; self?: boolean }) {
   const [map, setMap] = useState<BayMap | null>(null);
   const [ci, setCi] = useState(0);
   const [ai, setAi] = useState(0);
@@ -84,6 +85,9 @@ export default function CardPicker({ v, img, onBack, list, dy = 0, share: info }
 
   const full = () => toBlob(renderCard(cards[at], { v, img, acc, map }, fi, EXPORT_SCALE));
   const sent = info ?? { text: shareLine(v), url: WRAPPED_HOME, file: `git-city-wrapped-${v.login}` };
+  // Every link that leaves carries who shared it and where (see ANALYTICS.md).
+  const linkFor = (source: string) => shareUrl(sent.url, v.login, source);
+  const what = () => ({ login: v.login.toLowerCase(), self, from, story: fromStory, card: cards[at]?.id, card_index: at, cards: cards.length, format: fi, accent: ACCENTS[ai][0] });
   const fileName = `${sent.file}-${cards[at].id}-${fi}.png`;
 
   async function share() {
@@ -92,11 +96,14 @@ export default function CardPicker({ v, img, onBack, list, dy = 0, share: info }
     try {
       const blob = await full();
       const file = new File([blob], fileName, { type: "image/png" });
-      const data = { files: [file], text: `${sent.text} ${sent.url}` };
+      const data = { files: [file], text: `${sent.text} ${linkFor("native")}` };
       if (navigator.canShare?.(data)) {
-        await navigator.share(data).catch(() => {});
+        // Resolves when the person picked an app and sent it; rejects when they backed out.
+        const result = await navigator.share(data).then(() => "sent", (e: unknown) => (e instanceof Error && e.name === "AbortError" ? "cancelled" : "error"));
+        track("card_shared", { ...what(), method: "native", result });
       } else {
         download(blob, fileName);
+        track("card_shared", { ...what(), method: "download", result: "saved" });
         setSheet(true);
       }
     } finally {
@@ -105,6 +112,7 @@ export default function CardPicker({ v, img, onBack, list, dy = 0, share: info }
   }
   async function save() {
     download(await full(), fileName);
+    track("card_saved", what());
   }
 
   useEffect(() => {
@@ -211,13 +219,13 @@ export default function CardPicker({ v, img, onBack, list, dy = 0, share: info }
           <div className="w-full space-y-4 border-t-[3px] border-[#2a2a30] bg-[#0d0d0f] p-5" onClick={stop}>
             <p className="text-[12px] normal-case leading-relaxed text-[#8c8c9c]">{tr("The image is saved. Post it with your link:", "A imagem foi salva. Poste com o seu link:")}</p>
             <div className="grid grid-cols-3 gap-2">
-              {shareTargets(sent.url, sent.text).map((s) => (
-                <a key={s.name} href={s.href} target="_blank" rel="noopener noreferrer" className="border-[3px] border-[#2a2a30] py-2 text-center text-[11px] text-[#e8dcc8] hover:border-[#e8dcc8]">
+              {shareTargets(linkFor, sent.text).map((s) => (
+                <a key={s.name} href={s.href} onClick={() => track("share_target_clicked", { ...what(), target: s.name.toLowerCase() })} target="_blank" rel="noopener noreferrer" className="border-[3px] border-[#2a2a30] py-2 text-center text-[11px] text-[#e8dcc8] hover:border-[#e8dcc8]">
                   {s.name}
                 </a>
               ))}
             </div>
-            <CopyButton value={sent.url} label={tr("Copy link", "Copiar link")} doneLabel={tr("Copied", "Copiado")} className="w-full !border-[#c8e64a] !bg-[#c8e64a] py-3 text-[12px] !text-[#0d0d0f]" />
+            <CopyButton value={linkFor("copy")} onCopy={() => track("link_copied", what())} label={tr("Copy link", "Copiar link")} doneLabel={tr("Copied", "Copiado")} className="w-full !border-[#c8e64a] !bg-[#c8e64a] py-3 text-[12px] !text-[#0d0d0f]" />
           </div>
         </div>
       )}

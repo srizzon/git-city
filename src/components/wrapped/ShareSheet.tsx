@@ -3,27 +3,32 @@
 import { useState } from "react";
 import { shareText, type WrappedAccent, type WrappedData, type WrappedStyle } from "@/lib/wrapped-shared";
 
-// Where to post the link. The link previews as the dev's own card.
-export function shareTargets(url: string, text: string) {
-  const u = encodeURIComponent(url);
+// Where to post the link. The link previews as the dev's own card. `url` can differ per place
+// (a function of the place's name), so each link says where it was shared.
+export function shareTargets(url: string | ((place: string) => string), text: string) {
   const t = encodeURIComponent(text);
-  const both = encodeURIComponent(`${text} ${url}`);
+  const at = (place: string) => {
+    const link = typeof url === "string" ? url : url(place.toLowerCase());
+    return { u: encodeURIComponent(link), both: encodeURIComponent(`${text} ${link}`) };
+  };
+  const x = at("X"), li = at("LinkedIn"), wa = at("WhatsApp"), rd = at("Reddit"), th = at("Threads"), bs = at("Bluesky");
   return [
-    { name: "X", href: `https://x.com/intent/post?text=${t}&url=${u}` },
-    { name: "LinkedIn", href: `https://www.linkedin.com/sharing/share-offsite/?url=${u}` },
-    { name: "WhatsApp", href: `https://wa.me/?text=${both}` },
-    { name: "Reddit", href: `https://www.reddit.com/submit?url=${u}&title=${t}` },
-    { name: "Threads", href: `https://www.threads.net/intent/post?text=${both}` },
-    { name: "Bluesky", href: `https://bsky.app/intent/compose?text=${both}` },
+    { name: "X", href: `https://x.com/intent/post?text=${t}&url=${x.u}` },
+    { name: "LinkedIn", href: `https://www.linkedin.com/sharing/share-offsite/?url=${li.u}` },
+    { name: "WhatsApp", href: `https://wa.me/?text=${wa.both}` },
+    { name: "Reddit", href: `https://www.reddit.com/submit?url=${rd.u}&title=${t}` },
+    { name: "Threads", href: `https://www.threads.net/intent/post?text=${th.both}` },
+    { name: "Bluesky", href: `https://bsky.app/intent/compose?text=${bs.both}` },
   ];
 }
 
-export function CopyButton({ value, label, doneLabel = "Copied", className }: { value: string; label: string; doneLabel?: string; className?: string }) {
+export function CopyButton({ value, label, doneLabel = "Copied", className, onCopy }: { value: string; label: string; doneLabel?: string; className?: string; onCopy?: () => void }) {
   const [done, setDone] = useState(false);
   return (
     <button
       onClick={async () => {
         await navigator.clipboard.writeText(value).catch(() => {});
+        onCopy?.();
         setDone(true);
         setTimeout(() => setDone(false), 1500);
       }}

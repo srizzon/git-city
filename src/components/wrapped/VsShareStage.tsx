@@ -8,6 +8,7 @@ import { H, W, fontReady, loadAvatar, setLang, tr, type WLang } from "./px/core"
 import { makeView, type View } from "./px/view";
 import { vsCards, vsHeadline } from "./px/stories/vs-cards";
 import "./px/wpx.css";
+import { arrival, rememberLang, track } from "@/lib/wrapped-track";
 
 // Head to head's share: the same picker as the Wrapped's (Stories or Feed, five colours,
 // Share or Save), on a phone-sized stage, with the pair's cards.
@@ -26,6 +27,11 @@ export default function VsShareStage({ x, y, lang }: { x: WrappedData; y: Wrappe
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  useEffect(() => {
+    rememberLang(lang);
+    track("vs_viewed", { a: x.login.toLowerCase(), b: y.login.toLowerCase(), lang, ...arrival() });
+  }, [x.login, y.login, lang]);
 
   useEffect(() => {
     let live = true;
@@ -52,7 +58,7 @@ export default function VsShareStage({ x, y, lang }: { x: WrappedData; y: Wrappe
       <div className="relative overflow-hidden border-[3px] border-border" style={{ width: W * k + 6, height: H * k + 6 }}>
         <div className="wpx absolute left-0 top-0 bg-[#0d0d0f]" style={{ width: W, height: H, transform: `scale(${k})`, transformOrigin: "0 0" }}>
           {got && share ? (
-            <CardPicker v={got.v} img={got.img} list={got.cards} share={share} />
+            <CardPicker v={got.v} img={got.img} list={got.cards} share={share} from="vs" fromStory={y.login.toLowerCase()} />
           ) : (
             <p className="absolute inset-x-0 text-center text-[12px] text-[#8c8c9c]" style={{ top: 300 }}>
               {lang === "pt" ? "Montando os cards..." : "Drawing the cards..."}

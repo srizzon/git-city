@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { normalizeLogin, WRAPPED_YEAR } from "@/lib/wrapped-shared";
 import { getMe, setMe } from "@/lib/wrapped-me";
+import { rememberMe, track } from "@/lib/wrapped-track";
 import { useWrappedLive } from "./useWrappedLive";
 
 // The landing's FOMO section: how many devs already unwrapped, how many are in a
@@ -83,8 +84,14 @@ export default function LiveWall({ lang, total, latest }: { lang: Lang; total: n
                 onSubmit={(e) => {
                   e.preventDefault();
                   const login = normalizeLogin(mine);
-                  if (!login) return setBad(true);
+                  if (!login) {
+                    track("search_invalid", { where: "live_wall", lang });
+                    return setBad(true);
+                  }
+                  track("livewall_compare_submitted", { login, other: target, lang });
+                  track("search_submitted", { where: "live_wall", login, lang });
                   setMe(login);
+                  rememberMe(login);
                   router.push(`/wrapped/${login}?vs=${target}`);
                 }}
               >
@@ -128,6 +135,7 @@ export default function LiveWall({ lang, total, latest }: { lang: Lang; total: n
                   key={f.login}
                   href={hrefFor(f.login)}
                   onClick={(e) => {
+                    track("livewall_face_clicked", { other: f.login, has_me: !!me, live: on, lang });
                     if (me) return;
                     e.preventDefault();
                     setTarget(f.login);

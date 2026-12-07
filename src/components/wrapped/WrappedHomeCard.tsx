@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { track } from "@/lib/wrapped-track";
 import { WRAPPED_YEAR } from "@/lib/wrapped-shared";
 
 // The city home's top banner: Git City Wrapped in one line. A small contribution graph in the
@@ -20,7 +23,7 @@ const GRID = Array.from({ length: COLS * ROWS }, (_, i) => {
 
 export default function WrappedHomeCard() {
   return (
-    <Link href="/wrapped" className="group block w-full max-w-md">
+    <Link href="/wrapped" onClick={() => track("home_card_clicked")} className="group block w-full max-w-md">
       <div className="flex items-center gap-3 border-[2px] bg-bg/90 py-2 pl-2.5 pr-2 backdrop-blur-sm" style={{ borderColor: LIME, boxShadow: "3px 3px 0 0 #6b8418" }}>
         <div className="grid shrink-0 gap-[2px]" style={{ gridTemplateColumns: `repeat(${COLS}, 6px)` }} aria-hidden>
           {GRID.map((lv, i) => (

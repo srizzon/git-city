@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { normalizeLogin } from "@/lib/wrapped-shared";
 import { getMe } from "@/lib/wrapped-me";
+import { track } from "@/lib/wrapped-track";
 
 const input =
   "min-w-0 flex-1 border-[3px] border-border bg-bg-raised px-3 py-2.5 text-sm text-cream normal-case placeholder:text-dim focus:border-cream focus:outline-none";
@@ -26,8 +27,15 @@ export default function VsForm({ initialA = "", lang = "en" }: { initialA?: stri
     e.preventDefault();
     const x = normalizeLogin(a);
     const y = normalizeLogin(b);
-    if (!x || !y) return setError(t("Two GitHub usernames.", "Dois usuários do GitHub."));
-    if (x === y) return setError(t("Pick two different devs.", "Escolha dois devs diferentes."));
+    if (!x || !y) {
+      track("vs_submitted", { where: "vs_page", ok: false, error: "missing", lang });
+      return setError(t("Two GitHub usernames.", "Dois usuários do GitHub."));
+    }
+    if (x === y) {
+      track("vs_submitted", { where: "vs_page", ok: false, error: "same", lang });
+      return setError(t("Pick two different devs.", "Escolha dois devs diferentes."));
+    }
+    track("vs_submitted", { where: "vs_page", ok: true, a: x, b: y, a_is_me: x === getMe(), lang });
     setError(null);
     go(() => router.push(`/wrapped/vs/${x}/${y}`));
   }

@@ -16,6 +16,8 @@ import Finale from "./Finale";
 import FounderNote from "./FounderNote";
 import { challenge, templates } from "./px/end-cards";
 import { useWrappedViewer } from "./useWrappedLive";
+import { arrival, rememberLang, track } from "@/lib/wrapped-track";
+import { getMe } from "@/lib/wrapped-me";
 import "./px/wpx.css";
 
 // The Wrapped: full-screen pixel stories on a 360x640 stage, paged vertically. Swipe up (or tap
@@ -78,6 +80,11 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
   }, [data.login, initialCity.lot]);
 
   const ready = !!img && extra !== undefined;
+  // When the player mounted: how long the year took to load, and the whole visit's length.
+  const mounted = useRef(0);
+  useEffect(() => {
+    mounted.current = performance.now();
+  }, []);
   // The soundtrack: made once, starts on the first tap (see music.ts).
   const music = useRef<Music | null>(null);
   // Read here, not in the effect: the header that shows it only renders on the client, once ready.
@@ -123,6 +130,68 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
   const [want] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("s")));
   const [picked, setI] = useState(-1);
   const i = picked >= 0 ? picked : Math.max(0, want ? stories.findIndex((s) => s.id === want) : 0);
+
+  // Analytics (see ANALYTICS.md): the open, each page entered and left, and where the visit ended.
+  const seen = useRef({ opened: false, at: -1, since: 0, max: 0, how: "" as string });
+  const self = useMemo(() => typeof window !== "undefined" && getMe() === data.login.toLowerCase(), [data.login]);
+  const pageName = useCallback((n: number) => (n < PICK ? stories[n]?.id ?? "?" : n === LETTER ? "letter" : "finale"), [PICK, LETTER, stories]);
+  useEffect(() => {
+    if (!ready || seen.current.opened) return;
+    seen.current.opened = true;
+    rememberLang(lang);
+    track("opened", {
+      login: data.login.toLowerCase(),
+      self,
+      contributions: data.contributions,
+      story_count: stories.length,
+      load_ms: Math.round(performance.now() - mounted.current),
+      extras: extra ? "ok" : "missing",
+      has_lot: !!initialCity.lot,
+      deep_link: want,
+      vs: new URLSearchParams(window.location.search).get("vs"),
+      ...arrival(),
+    });
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!ready) return;
+    const S = seen.current, nowMs = performance.now();
+    const base = { login: data.login.toLowerCase(), self, total: stories.length };
+    if (S.at >= 0 && S.at !== i) {
+      track("story_left", { ...base, story: pageName(S.at), index: S.at, seconds: Math.round((nowMs - S.since) / 100) / 10, dir: i > S.at ? "next" : "back", how: S.how || "other" });
+    }
+    S.at = i;
+    S.since = nowMs;
+    S.max = Math.max(S.max, i);
+    S.how = "";
+    if (i < PICK) track("story_viewed", { ...base, story: stories[i].id, index: i });
+    else if (i === LETTER) track("letter_viewed", { ...base, seconds_total: Math.round((nowMs - mounted.current) / 1000) });
+    else track("finale_viewed", { ...base, seconds_total: Math.round((nowMs - mounted.current) / 1000) });
+  }, [i, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!ready) return;
+    const leave = () => {
+      const S = seen.current;
+      if (S.at < 0) return;
+      track("exited", {
+        login: data.login.toLowerCase(),
+        self,
+        total: stories.length,
+        story: pageName(S.at),
+        index: S.at,
+        furthest: S.max,
+        reached_letter: S.max >= LETTER,
+        reached_finale: S.max >= END,
+        seconds_on_page: Math.round((performance.now() - S.since) / 1000),
+        seconds_total: Math.round((performance.now() - mounted.current) / 1000),
+      });
+      S.at = -1;
+    };
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      leave();
+    };
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const [k, setK] = useState(1);
   // The stage's height in stage units: 640, or taller on a phone so the page fills the screen.
   const [hs, setHs] = useState(H);
@@ -193,9 +262,10 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
     const story = stories[i];
     let m: Motion | null = null;
     try {
-      m = story.make({ v, img, host: host.current, now, openShare: () => setStoryCards(allCards), saveSummary });
+      m = story.make({ v, img, host: host.current, now, openShare: () => openCards(allCards, "story_button", story.id), saveSummary });
     } catch (err) {
       console.error("wrapped story failed", story.id, err);
+      track("story_failed", { story: story.id, login: data.login.toLowerCase(), error: String(err).slice(0, 200) });
     }
     let raf = 0;
     let shown = false;
@@ -219,7 +289,8 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
       m?.dispose?.();
       el.innerHTML = "";
     };
-  }, [i, img, k, hs, dy, stories, v, now, saveSummary, PICK, ready, allCards]);
+    // openCards only reads state setters and the login: restarting the story when it changes would replay it.
+  }, [i, img, k, hs, dy, stories, v, now, saveSummary, PICK, ready, allCards]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The vertical page turn: the last frame slides away while the new screen slides in.
   useEffect(() => {
@@ -259,10 +330,12 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
       if (storyCards) return; // the story's share carousel is open: its own keys
       if (["ArrowDown", "ArrowRight", " ", "PageDown"].includes(e.key)) {
         e.preventDefault();
+        seen.current.how = "key";
         go(i + 1);
       }
       if (["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key)) {
         e.preventDefault();
+        seen.current.how = "key";
         go(i - 1);
       }
     }
@@ -275,6 +348,7 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
   function wheel(e: React.WheelEvent) {
     if (!ready || storyCards || Math.abs(e.deltaY) < 24 || performance.now() - wheelAt.current < 700) return;
     wheelAt.current = performance.now();
+    seen.current.how = "wheel";
     go(i + (e.deltaY > 0 ? 1 : -1));
   }
 
@@ -296,15 +370,20 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
     resume();
     if (!p || !ready) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
-    if (Math.abs(dy) > SWIPE && Math.abs(dy) > Math.abs(dx)) return go(i + (dy < 0 ? 1 : -1));
+    if (Math.abs(dy) > SWIPE && Math.abs(dy) > Math.abs(dx)) {
+      seen.current.how = "swipe";
+      return go(i + (dy < 0 ? 1 : -1));
+    }
     if (i >= PICK || performance.now() - p.at > HOLD_MS) return;
     // A tap while the page still animates finishes it; once it has settled, a tap goes on. Taps never
     // go back: that's the ‹ button (or a swipe down).
     if (shareAt !== i) {
+      track("story_fast_forwarded", { story: stories[i]?.id, index: i, login: data.login.toLowerCase() });
       const c = clock.current;
       c.t0 = performance.now() - c.held - settleAt.current * 1000;
       return;
     }
+    seen.current.how = "tap";
     go(i + 1);
   }
   function cancel() {
@@ -316,7 +395,14 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
   // every accent colour. A story without cards has no share button.
   function shareStory() {
     const own = stories[i]?.cards?.(vShare) ?? [];
-    if (own.length) setStoryCards(own);
+    if (own.length) openCards(own, "story", stories[i].id);
+  }
+  // The share carousel, opened from a story's Share button, a story's own button or the finale.
+  const [shareFrom, setShareFrom] = useState<{ from: string; story: string | null }>({ from: "finale", story: null });
+  function openCards(list: Card[], from: string, story: string | null) {
+    setShareFrom({ from, story });
+    track("share_opened", { from, story, cards: list.length, login: data.login.toLowerCase(), self });
+    setStoryCards(list);
   }
 
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -345,9 +431,19 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
             {/* The share carousel and the end page are laid out on the 640 stage, centred on a tall phone. */}
             {ready && (i >= PICK || storyCards) && <div className="absolute inset-0 z-20 bg-[#0d0d0f]" />}
             <div className="absolute left-0 z-20" style={{ top: dy, width: W, height: H, pointerEvents: ready && (i >= PICK || storyCards) ? "auto" : "none" }}>
-              {ready && img && storyCards && <CardPicker v={vShare} img={img} dy={dy} list={storyCards} onBack={() => setStoryCards(null)} />}
-              {ready && i === LETTER && !storyCards && <FounderNote login={data.login} year={v.year} devs={devs} onNext={() => go(LETTER + 1)} />}
-              {ready && i === END && !storyCards && <Finale login={data.login} year={v.year} cover={cover} onReplay={() => go(0)} onShare={allCards.length ? () => setStoryCards(allCards) : undefined} />}
+              {ready && img && storyCards && <CardPicker v={vShare} img={img} dy={dy} list={storyCards} from={shareFrom.from} fromStory={shareFrom.story} self={self} onBack={() => {
+                track("share_closed", { from: shareFrom.from, story: shareFrom.story, login: data.login.toLowerCase() });
+                setStoryCards(null);
+              }} />}
+              {ready && i === LETTER && !storyCards && <FounderNote login={data.login} year={v.year} devs={devs} onNext={() => {
+                seen.current.how = "tap";
+                go(LETTER + 1);
+              }} />}
+              {ready && i === END && !storyCards && <Finale login={data.login} year={v.year} cover={cover} onReplay={() => {
+                track("replay_clicked", { login: data.login.toLowerCase(), self });
+                seen.current.how = "replay";
+                go(0);
+              }} onShare={allCards.length ? () => openCards(allCards, "finale", null) : undefined} self={self} />}
             </div>
             {/* The same chrome on every page, like Spotify's. Header: back to the previous page on the left,
                 the Git City mark in the middle. Footer, once the page settles: share (when the page has a card) and,
@@ -356,11 +452,19 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
             {ready && !storyCards && (
               <div className="wpx-head">
                 {i > 0 && (
-                  <button onPointerDown={stop} onPointerUp={stop} onClick={() => go(i - 1)} aria-label={tr("Previous", "Anterior")} className="wpx-head-back">
+                  <button onPointerDown={stop} onPointerUp={stop} onClick={() => {
+                    seen.current.how = "button";
+                    go(i - 1);
+                  }} aria-label={tr("Previous", "Anterior")} className="wpx-head-back">
                     <ChevronLeft size={16} aria-hidden />
                   </button>
                 )}
-                <button onPointerDown={stop} onPointerUp={stop} onClick={() => music.current && setSoundOn(music.current.toggle())} aria-label={soundOn ? tr("Sound off", "Desligar som") : tr("Sound on", "Ligar som")} className="wpx-head-sound">
+                <button onPointerDown={stop} onPointerUp={stop} onClick={() => {
+                  if (!music.current) return;
+                  const on = music.current.toggle();
+                  setSoundOn(on);
+                  track("sound_toggled", { on, story: pageName(i), index: i });
+                }} aria-label={soundOn ? tr("Sound off", "Desligar som") : tr("Sound on", "Ligar som")} className="wpx-head-sound">
                   {soundOn ? <Volume2 size={16} aria-hidden /> : <VolumeX size={16} aria-hidden />}
                 </button>
                 <span className="wpx-head-mark">
@@ -388,10 +492,16 @@ export default function WrappedPlayer({ data, city: initialCity, lang, proof, de
         </div>
       </div>
       <div className="ml-5 hidden flex-col items-center gap-3 sm:flex">
-        <button onClick={() => go(i - 1)} aria-label={tr("Previous", "Anterior")} disabled={!ready || i === 0} className="flex h-11 w-11 items-center justify-center border-[3px] border-[#3a3a44] text-cream hover:border-cream disabled:opacity-0">
+        <button onClick={() => {
+          seen.current.how = "button";
+          go(i - 1);
+        }} aria-label={tr("Previous", "Anterior")} disabled={!ready || i === 0} className="flex h-11 w-11 items-center justify-center border-[3px] border-[#3a3a44] text-cream hover:border-cream disabled:opacity-0">
           <ChevronUp size={16} aria-hidden />
         </button>
-        <button onClick={() => go(i + 1)} aria-label={tr("Next", "Próximo")} disabled={!ready || i >= END} className={`flex h-11 w-11 items-center justify-center border-[3px] text-cream hover:border-cream disabled:opacity-0 ${ready && shareAt === i ? "border-cream" : "border-[#3a3a44]"}`}>
+        <button onClick={() => {
+          seen.current.how = "button";
+          go(i + 1);
+        }} aria-label={tr("Next", "Próximo")} disabled={!ready || i >= END} className={`flex h-11 w-11 items-center justify-center border-[3px] text-cream hover:border-cream disabled:opacity-0 ${ready && shareAt === i ? "border-cream" : "border-[#3a3a44]"}`}>
           <ChevronDown size={16} aria-hidden />
         </button>
       </div>

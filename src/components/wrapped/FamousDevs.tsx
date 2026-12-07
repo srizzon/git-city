@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { normalizeLogin } from "@/lib/wrapped-shared";
 import { getMe, setMe } from "@/lib/wrapped-me";
+import { rememberMe, track } from "@/lib/wrapped-track";
 import { FAMOUS, FEATURED, FEATURED_PT, GROUPS, type FamousEntry, type Tab } from "@/lib/wrapped-famous-shared";
 import { ACCENTS, FORMATS, renderCard, type Card } from "./px/cards";
 import { playlist } from "./px/stories/index-c";
@@ -143,7 +144,10 @@ export default function FamousDevs({ entries, lang }: { entries: FamousEntry[]; 
           {groups.map((g) => (
             <button
               key={g.id}
-              onClick={() => pickGroup(g.id)}
+              onClick={() => {
+                track("famous_group_picked", { group: g.id });
+                pickGroup(g.id);
+              }}
               className={`shrink-0 border-[3px] px-3 py-2 text-xs transition-colors ${group === g.id ? "border-cream bg-cream text-bg" : "border-border text-muted hover:border-cream hover:text-cream"}`}
             >
               {lang === "pt" ? g.pt : g.en}
@@ -165,7 +169,10 @@ export default function FamousDevs({ entries, lang }: { entries: FamousEntry[]; 
           const src = thumbs[keyOf(d, i)];
           return (
             <li key={d.e.data.login} className="w-[72%] shrink-0 snap-start sm:w-[calc((100%-48px)/3)] lg:w-[calc((100%-72px)/4)]">
-              <button onClick={() => setOpen(d.e.data.login)} className="group block w-full text-left">
+              <button onClick={() => {
+                track("famous_opened", { other: d.e.data.login.toLowerCase(), position: i, group });
+                setOpen(d.e.data.login);
+              }} className="group block w-full text-left">
                 <div className="relative border-[3px] border-border bg-bg transition-colors group-hover:border-cream" style={{ aspectRatio: `${F.w} / ${F.h}` }}>
                   {src && (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -236,7 +243,10 @@ function DevSheet({ dev, start, accent, map, lang, onClose }: { dev: Dev; start:
     ev.preventDefault();
     const login = normalizeLogin(you);
     if (!login) return;
+    track("famous_unwrap_first", { login, other: e.data.login.toLowerCase() });
+    track("search_submitted", { where: "famous", login });
     setMe(login);
+    rememberMe(login);
     router.push(`/wrapped/${login}?vs=${e.data.login}`);
   }
 
@@ -286,7 +296,7 @@ function DevSheet({ dev, start, accent, map, lang, onClose }: { dev: Dev; start:
         </div>
 
         {me && me !== e.data.login.toLowerCase() ? (
-          <Link href={`/wrapped/vs/${me}/${e.data.login}`} className="mt-6 block bg-lime py-3 text-center text-sm text-bg transition-colors hover:bg-cream">
+          <Link href={`/wrapped/vs/${me}/${e.data.login}`} onClick={() => track("famous_compare_clicked", { login: me, other: e.data.login.toLowerCase() })} className="mt-6 block bg-lime py-3 text-center text-sm text-bg transition-colors hover:bg-cream">
             {tr(`Compare with ${e.famous.name}`, `Comparar com ${e.famous.name}`)}
           </Link>
         ) : !me ? (

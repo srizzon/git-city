@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { setMe } from "@/lib/wrapped-me";
+import { rememberMe, track } from "@/lib/wrapped-track";
 import { normalizeLogin, WRAPPED_YEAR } from "@/lib/wrapped-shared";
 import { HERO_RIVAL, type HeroRow } from "@/lib/wrapped-famous-shared";
 
@@ -24,8 +25,13 @@ function YouRow({ lang }: { lang: Lang }) {
         onSubmit={(e) => {
           e.preventDefault();
           const login = normalizeLogin(value);
-          if (!login) return setError(true);
+          if (!login) {
+            track("search_invalid", { where: "hero", lang });
+            return setError(true);
+          }
+          track("search_submitted", { where: "hero", login, lang });
           setMe(login);
+          rememberMe(login);
           setBusy(true);
           router.push(`/wrapped/${login}`);
         }}

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { WRAPPED_YEAR } from "@/lib/wrapped-shared";
 import VsDuel from "@/components/wrapped/VsDuel";
 import HeroBoard from "@/components/wrapped/HeroBoard";
+import TrackView from "@/components/wrapped/TrackView";
 import FamousDevs from "@/components/wrapped/FamousDevs";
 import LangSwitch from "@/components/wrapped/LangSwitch";
 import { getFamous, getHeroBoard } from "@/lib/wrapped-famous";
@@ -49,6 +50,7 @@ export default async function WrappedHome() {
 
   return (
     <main className="min-h-screen bg-bg font-pixel uppercase text-warm">
+      <TrackView event="landing_viewed" props={{ lang, devs_unwrapped: proof?.total ?? 0 }} />
       <HeroBoard lang={lang} rows={board} />
 
       <LiveWall

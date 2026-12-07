@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { setMe } from "@/lib/wrapped-me";
+import { rememberMe, track } from "@/lib/wrapped-track";
 import { normalizeLogin, WRAPPED_YEAR } from "@/lib/wrapped-shared";
 
-export default function UnwrapForm({ lang = "en" }: { lang?: "en" | "pt" }) {
+export default function UnwrapForm({ lang = "en", where = "unwrap_form" }: { lang?: "en" | "pt"; where?: string }) {
   const t = (en: string, pt: string) => (lang === "pt" ? pt : en);
   const router = useRouter();
   const [value, setValue] = useState("");
@@ -15,9 +16,14 @@ export default function UnwrapForm({ lang = "en" }: { lang?: "en" | "pt" }) {
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const login = normalizeLogin(value);
-    if (!login) return setError(t("That isn't a GitHub username.", "Isso não é um usuário do GitHub."));
+    if (!login) {
+      track("search_invalid", { where, lang });
+      return setError(t("That isn't a GitHub username.", "Isso não é um usuário do GitHub."));
+    }
+    track("search_submitted", { where, login, lang });
     setError(null);
     setMe(login);
+    rememberMe(login);
     setBusy(true);
     router.push(`/wrapped/${login}`);
   }

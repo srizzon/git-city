@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { normalizeLogin } from "@/lib/wrapped-shared";
 import { tr } from "./px/core";
+import { track } from "@/lib/wrapped-track";
 
 // The end of the Wrapped has one job: share it. Your card on show and one button that opens
 // every card to post. Sent here to compare with someone (the landing's wall or famous devs),
@@ -22,6 +23,7 @@ export default function Finale({
   cover,
   onShare,
   onReplay,
+  self,
 }: {
   login: string;
   year: number;
@@ -29,6 +31,7 @@ export default function Finale({
   cover: string | null;
   onShare?: () => void;
   onReplay: () => void;
+  self?: boolean;
 }) {
   const router = useRouter();
   // Sent here from the landing to compare with someone: that's the second thing to do.
@@ -52,7 +55,10 @@ export default function Finale({
         </button>
       )}
       {other && (
-        <button onClick={() => router.push(`/wrapped/vs/${login.toLowerCase()}/${other}`)} style={{ padding: "10px 0", fontSize: 11 }} className="mt-3 w-full">
+        <button onClick={() => {
+          track("compare_clicked", { from: "finale", login: login.toLowerCase(), other, self });
+          router.push(`/wrapped/vs/${login.toLowerCase()}/${other}`);
+        }} style={{ padding: "10px 0", fontSize: 11 }} className="mt-3 w-full">
           {tr(`Compare with @${other}`, `Comparar com @${other}`)}
         </button>
       )}
@@ -62,7 +68,7 @@ export default function Finale({
           {tr("Watch again", "Ver de novo")}
         </button>
         <span aria-hidden>·</span>
-        <Link href="/wrapped" className="underline underline-offset-4 hover:text-[#e8dcc8]">
+        <Link href="/wrapped" onClick={() => track("back_to_landing_clicked", { from: "finale", login: login.toLowerCase(), self })} className="underline underline-offset-4 hover:text-[#e8dcc8]">
           {tr("Back to Wrapped", "Voltar pro Wrapped")}
         </Link>
       </div>

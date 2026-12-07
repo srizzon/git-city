@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { normalizeLogin } from "@/lib/wrapped-shared";
 import { getMe } from "@/lib/wrapped-me";
+import { track } from "@/lib/wrapped-track";
 
 // The landing's Head to head: two face slots with VS between them. Typing a username fills
 // its slot with that dev's face, so the form reads as the duel it starts.
@@ -59,8 +60,15 @@ export default function VsDuel({ lang, title, sub }: { lang: Lang; title: string
       onSubmit={(e) => {
         e.preventDefault();
         const x = normalizeLogin(a), y = normalizeLogin(b);
-        if (!x || !y) return setErr(t("Two GitHub usernames.", "Dois usuários do GitHub."));
-        if (x === y) return setErr(t("Pick two different devs.", "Escolha dois devs diferentes."));
+        if (!x || !y) {
+          track("vs_submitted", { where: "landing", ok: false, error: "missing", lang });
+          return setErr(t("Two GitHub usernames.", "Dois usuários do GitHub."));
+        }
+        if (x === y) {
+          track("vs_submitted", { where: "landing", ok: false, error: "same", lang });
+          return setErr(t("Pick two different devs.", "Escolha dois devs diferentes."));
+        }
+        track("vs_submitted", { where: "landing", ok: true, a: x, b: y, a_is_me: x === getMe(), lang });
         setErr(null);
         go(() => router.push(`/wrapped/vs/${x}/${y}`));
       }}
