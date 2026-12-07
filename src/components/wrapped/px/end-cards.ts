@@ -80,7 +80,7 @@ function yearGraph(g: G, v: View, y: number, acc: string, x0 = X, w0 = WW) {
   return y + 7 * cell;
 }
 
-// ─── The background: the landing hero's dot grid (DotGlow.tsx) ───────────────
+// ─── The background: a faint dot grid ───────────────
 // A faint dot every 12 units over the whole card, and a few dots lit like contributions,
 // so the card is never a flat black. The tiles sit on top and cover it.
 

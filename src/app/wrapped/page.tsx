@@ -3,7 +3,6 @@ import Link from "next/link";
 import { WRAPPED_YEAR } from "@/lib/wrapped-shared";
 import VsDuel from "@/components/wrapped/VsDuel";
 import HeroBoard from "@/components/wrapped/HeroBoard";
-import DotGlow from "@/components/wrapped/DotGlow";
 import FamousDevs from "@/components/wrapped/FamousDevs";
 import LangSwitch from "@/components/wrapped/LangSwitch";
 import { getFamous, getHeroBoard } from "@/lib/wrapped-famous";
@@ -50,9 +49,7 @@ export default async function WrappedHome() {
 
   return (
     <main className="min-h-screen bg-bg font-pixel uppercase text-warm">
-      <DotGlow>
-        <HeroBoard lang={lang} rows={board} />
-      </DotGlow>
+      <HeroBoard lang={lang} rows={board} />
 
       <LiveWall
         lang={lang}
