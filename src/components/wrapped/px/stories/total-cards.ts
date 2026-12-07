@@ -27,9 +27,10 @@ const titleCard: Card = {
     const all = tiers();
     let at = 0;
     all.forEach((t, i) => v.total >= t.n && (at = i));
-    // Most devs stay under 10k: the ladder stops at "Touch grass", or one title above the dev's own.
-    const grass = all.findIndex((t) => t.n >= 10000);
-    const T = all.slice(0, Math.max(grass, at + 1) + 1);
+    // Five titles around the dev's own: two below, two above (shifted at the ends of the ladder).
+    const from = Math.max(0, Math.min(at - 2, all.length - 5));
+    const T = all.slice(from, from + 5);
+    at -= from;
     const word = T[at].word;
     const hero = text(word, fitIn(word, MAXW, [48, 40, 32, 24], "bold"), CREAM, { top: L.bottom + 32 }, "bold");
     hero.draw(g);
