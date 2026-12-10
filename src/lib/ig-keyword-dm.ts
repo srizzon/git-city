@@ -58,6 +58,18 @@ const CAMPAIGNS: Campaign[] = [
     opening: ["Opa {at}, toca no botão que eu te mando o link do Granola.", "Fala {at}, toca aqui embaixo que eu te mando o link."],
     link: (url) => `Aqui: ${url} (por enquanto só funciona no Mac)`,
   },
+  {
+    word: "humano",
+    matches: /^h*u+m+a+n+[oa]s?$/,
+    url: "https://www.delphi.co/",
+    utm: { source: "instagram", medium: "dm", campaign: "delphi-launch-reel" },
+    button: "Quero o link",
+    opening: [
+      "Fala {at}! Toca no botão que eu te mando o link da Delphi 👇",
+      "Opa {at}, o link da Delphi tá separado pra você. Toca aqui embaixo 👇",
+    ],
+    link: (url) => `Tá aqui 👇\n${url}\n\nÉ de graça. Conta o que você tá passando e vê quem já passou por isso.`,
+  },
 ];
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
